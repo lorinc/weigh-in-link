@@ -1,0 +1,19 @@
+{
+  "name": "weighin-sprint-0-uat",
+  "version": "1.0.0",
+  "description": "UAT tests for Sprint 0 - Infrastructure & CI/CD",
+  "private": true,
+  "scripts": {
+    "test": "jest --verbose",
+    "test:coverage": "jest --coverage",
+    "test:watch": "jest --watch"
+  },
+  "devDependencies": {
+    "@google-cloud/compute": "^4.0.0",
+    "@google-cloud/monitoring": "^4.0.0",
+    "@google-cloud/run": "^1.0.0",
+    "@google-cloud/sql": "^1.0.0",
+    "jest": "^29.5.0",
+    "node-fetch": "^3.3.0"
+  }
+}

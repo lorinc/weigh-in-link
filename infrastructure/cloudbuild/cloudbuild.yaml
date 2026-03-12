@@ -1,0 +1,124 @@
+steps:
+  # 1. Install backend dependencies
+  - name: 'node:18-alpine'
+    dir: 'src/backend'
+    args: ['npm', 'ci']
+    id: 'install-backend-deps'
+
+  # 2. Run linting
+  - name: 'node:18-alpine'
+    dir: 'src/backend'
+    args: ['npm', 'run', 'lint']
+    id: 'lint-backend'
+    waitFor: ['install-backend-deps']
+
+  # 3. Run unit tests
+  - name: 'node:18-alpine'
+    dir: 'src/backend'
+    args: ['npm', 'run', 'test:unit']
+    id: 'unit-tests-backend'
+    waitFor: ['install-backend-deps']
+
+  # 4. Security audit
+  - name: 'node:18-alpine'
+    dir: 'src/backend'
+    args: ['npm', 'audit', '--audit-level=high', '--production']
+    id: 'npm-audit-backend'
+    waitFor: ['install-backend-deps']
+
+  # 5. Snyk security scan
+  - name: 'snyk/snyk:node'
+    dir: 'src/backend'
+    args: ['test', '--severity-threshold=high']
+    env:
+      - 'SNYK_TOKEN=$_SNYK_TOKEN'
+    id: 'snyk-scan-backend'
+    waitFor: ['install-backend-deps']
+
+  # 6. Build backend Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/weighin-backend:latest'
+      - '-f'
+      - 'infrastructure/docker/backend.Dockerfile'
+      - '.'
+    id: 'build-backend-image'
+    waitFor: ['unit-tests-backend', 'lint-backend', 'npm-audit-backend', 'snyk-scan-backend']
+
+  # 7. Scan backend container for vulnerabilities
+  - name: 'gcr.io/cloud-builders/gcloud'
+    args:
+      - 'container'
+      - 'images'
+      - 'scan'
+      - 'gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA'
+    id: 'container-scan-backend'
+    waitFor: ['build-backend-image']
+
+  # 8. Push backend image to Container Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', '--all-tags', 'gcr.io/$PROJECT_ID/weighin-backend']
+    id: 'push-backend-image'
+    waitFor: ['container-scan-backend']
+
+  # 9. Install frontend dependencies
+  - name: 'node:18-alpine'
+    dir: 'src/frontend'
+    args: ['npm', 'ci']
+    id: 'install-frontend-deps'
+
+  # 10. Run frontend linting
+  - name: 'node:18-alpine'
+    dir: 'src/frontend'
+    args: ['npm', 'run', 'lint']
+    id: 'lint-frontend'
+    waitFor: ['install-frontend-deps']
+
+  # 11. Build frontend Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/weighin-frontend:$COMMIT_SHA'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/weighin-frontend:latest'
+      - '-f'
+      - 'infrastructure/docker/frontend.Dockerfile'
+      - '.'
+    id: 'build-frontend-image'
+    waitFor: ['lint-frontend']
+
+  # 12. Scan frontend container for vulnerabilities
+  - name: 'gcr.io/cloud-builders/gcloud'
+    args:
+      - 'container'
+      - 'images'
+      - 'scan'
+      - 'gcr.io/$PROJECT_ID/weighin-frontend:$COMMIT_SHA'
+    id: 'container-scan-frontend'
+    waitFor: ['build-frontend-image']
+
+  # 13. Push frontend image to Container Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', '--all-tags', 'gcr.io/$PROJECT_ID/weighin-frontend']
+    id: 'push-frontend-image'
+    waitFor: ['container-scan-frontend']
+
+timeout: 1200s
+
+options:
+  machineType: 'N1_HIGHCPU_8'
+  logging: CLOUD_LOGGING_ONLY
+
+substitutions:
+  _SNYK_TOKEN: ''
+
+images:
+  - 'gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA'
+  - 'gcr.io/$PROJECT_ID/weighin-backend:latest'
+  - 'gcr.io/$PROJECT_ID/weighin-frontend:$COMMIT_SHA'
+  - 'gcr.io/$PROJECT_ID/weighin-frontend:latest'

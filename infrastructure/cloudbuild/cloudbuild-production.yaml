@@ -1,0 +1,114 @@
+steps:
+  # Deploy backend to production
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    args:
+      - 'run'
+      - 'deploy'
+      - 'weighin-backend-production'
+      - '--image=gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA'
+      - '--region=us-central1'
+      - '--platform=managed'
+      - '--allow-unauthenticated'
+      - '--min-instances=2'
+      - '--max-instances=200'
+      - '--cpu=2'
+      - '--memory=512Mi'
+      - '--timeout=300'
+      - '--no-traffic'
+    id: 'deploy-backend-production'
+
+  # Deploy frontend to production
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    args:
+      - 'run'
+      - 'deploy'
+      - 'weighin-frontend-production'
+      - '--image=gcr.io/$PROJECT_ID/weighin-frontend:$COMMIT_SHA'
+      - '--region=us-central1'
+      - '--platform=managed'
+      - '--allow-unauthenticated'
+      - '--min-instances=1'
+      - '--max-instances=100'
+      - '--cpu=1'
+      - '--memory=256Mi'
+      - '--timeout=60'
+      - '--no-traffic'
+    id: 'deploy-frontend-production'
+
+  # Run smoke tests against new revision
+  - name: 'node:18-alpine'
+    dir: 'tests/smoke'
+    entrypoint: 'sh'
+    args:
+      - '-c'
+      - |
+        npm ci
+        npm run test:smoke
+    env:
+      - 'API_URL=https://weighin-backend-production-uc.a.run.app'
+      - 'FRONTEND_URL=https://weighin-frontend-production-uc.a.run.app'
+    id: 'smoke-tests-production'
+    waitFor: ['deploy-backend-production', 'deploy-frontend-production']
+
+  # Gradually shift traffic to new revision (10% -> 50% -> 100%)
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'sh'
+    args:
+      - '-c'
+      - |
+        # Shift 10% traffic
+        gcloud run services update-traffic weighin-backend-production \
+          --region=us-central1 \
+          --to-revisions=LATEST=10
+        
+        # Wait 5 minutes
+        sleep 300
+        
+        # Shift 50% traffic
+        gcloud run services update-traffic weighin-backend-production \
+          --region=us-central1 \
+          --to-revisions=LATEST=50
+        
+        # Wait 5 minutes
+        sleep 300
+        
+        # Shift 100% traffic
+        gcloud run services update-traffic weighin-backend-production \
+          --region=us-central1 \
+          --to-revisions=LATEST=100
+    id: 'gradual-rollout-backend'
+    waitFor: ['smoke-tests-production']
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'sh'
+    args:
+      - '-c'
+      - |
+        # Shift 10% traffic
+        gcloud run services update-traffic weighin-frontend-production \
+          --region=us-central1 \
+          --to-revisions=LATEST=10
+        
+        # Wait 5 minutes
+        sleep 300
+        
+        # Shift 50% traffic
+        gcloud run services update-traffic weighin-frontend-production \
+          --region=us-central1 \
+          --to-revisions=LATEST=50
+        
+        # Wait 5 minutes
+        sleep 300
+        
+        # Shift 100% traffic
+        gcloud run services update-traffic weighin-frontend-production \
+          --region=us-central1 \
+          --to-revisions=LATEST=100
+    id: 'gradual-rollout-frontend'
+    waitFor: ['smoke-tests-production']
+
+timeout: 2400s
+
+options:
+  machineType: 'N1_HIGHCPU_8'
+  logging: CLOUD_LOGGING_ONLY

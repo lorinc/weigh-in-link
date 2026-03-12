@@ -1,0 +1,2 @@
+project_id  = "weighin-sprint-production"
+alert_email = "alerts@example.com"

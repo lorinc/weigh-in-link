@@ -1,0 +1,69 @@
+steps:
+  # Run main build pipeline
+  - name: 'gcr.io/cloud-builders/gcloud'
+    args:
+      - 'builds'
+      - 'submit'
+      - '--config=infrastructure/cloudbuild/cloudbuild.yaml'
+      - '--substitutions=_SNYK_TOKEN=$_SNYK_TOKEN'
+    id: 'run-main-build'
+
+  # Deploy backend to staging
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    args:
+      - 'run'
+      - 'deploy'
+      - 'weighin-backend-staging'
+      - '--image=gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA'
+      - '--region=us-central1'
+      - '--platform=managed'
+      - '--allow-unauthenticated'
+      - '--min-instances=0'
+      - '--max-instances=50'
+      - '--cpu=1'
+      - '--memory=512Mi'
+      - '--timeout=300'
+    id: 'deploy-backend-staging'
+    waitFor: ['run-main-build']
+
+  # Deploy frontend to staging
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    args:
+      - 'run'
+      - 'deploy'
+      - 'weighin-frontend-staging'
+      - '--image=gcr.io/$PROJECT_ID/weighin-frontend:$COMMIT_SHA'
+      - '--region=us-central1'
+      - '--platform=managed'
+      - '--allow-unauthenticated'
+      - '--min-instances=0'
+      - '--max-instances=20'
+      - '--cpu=1'
+      - '--memory=256Mi'
+      - '--timeout=60'
+    id: 'deploy-frontend-staging'
+    waitFor: ['run-main-build']
+
+  # Run smoke tests
+  - name: 'node:18-alpine'
+    dir: 'tests/smoke'
+    entrypoint: 'sh'
+    args:
+      - '-c'
+      - |
+        npm ci
+        npm run test:smoke
+    env:
+      - 'API_URL=https://weighin-backend-staging-uc.a.run.app'
+      - 'FRONTEND_URL=https://weighin-frontend-staging-uc.a.run.app'
+    id: 'smoke-tests'
+    waitFor: ['deploy-backend-staging', 'deploy-frontend-staging']
+
+timeout: 1800s
+
+options:
+  machineType: 'N1_HIGHCPU_8'
+  logging: CLOUD_LOGGING_ONLY
+
+substitutions:
+  _SNYK_TOKEN: ''
