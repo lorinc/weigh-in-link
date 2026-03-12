@@ -2,9 +2,11 @@
 Unit tests for sprint models.
 """
 
-import pytest
 from datetime import datetime, timedelta
+
+import pytest
 from pydantic import ValidationError
+
 from models.sprint import SprintCreate, SprintUpdate
 
 

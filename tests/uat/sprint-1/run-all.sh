@@ -55,7 +55,9 @@ echo -e "${GREEN}✓ .env.test found${NC}"
 echo "[$(date)] .env.test found" >> "${LOG_FILE}"
 
 # Check GCP credentials or emulator
+set -a  # Mark all variables for export
 source .env.test
+set +a  # Stop marking variables for export
 if [ -z "$FIRESTORE_EMULATOR_HOST" ] && [ -z "$GOOGLE_APPLICATION_CREDENTIALS" ]; then
     echo -e "${YELLOW}⚠ Warning: Neither FIRESTORE_EMULATOR_HOST nor GOOGLE_APPLICATION_CREDENTIALS set${NC}"
     echo -e "${YELLOW}⚠ Tests will attempt to use Application Default Credentials${NC}"

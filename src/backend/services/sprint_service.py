@@ -27,23 +27,23 @@ class SprintService:
     def create_sprint(self, sprint_data: SprintCreate, base_url: str = "https://weighin.link") -> SprintCreateResponse:
         """
         Create a new sprint.
-        
+
         Args:
             sprint_data: Sprint creation data
             base_url: Base URL for generating links
-            
+
         Returns:
             SprintCreateResponse with sprint ID, admin token, and URLs
         """
         # Generate admin token
         admin_token, admin_token_hash = self.auth_service.generate_admin_token()
-        
+
         # Create sprint document
         sprint_ref = self.db.collection('sprints').document()
         sprint_id = sprint_ref.id
-        
+
         now = firestore.SERVER_TIMESTAMP
-        
+
         sprint_doc = {
             'title': sprint_data.title,
             'welcome_message': sprint_data.welcome_message,
@@ -56,13 +56,13 @@ class SprintService:
             'created_at': now,
             'updated_at': now
         }
-        
+
         sprint_ref.set(sprint_doc)
-        
+
         # Generate URLs
         public_url = f"{base_url}/sprint/{sprint_id}"
         admin_url = f"{base_url}/sprint/{sprint_id}/admin/{admin_token}"
-        
+
         return SprintCreateResponse(
             sprint_id=sprint_id,
             admin_token=admin_token,
@@ -73,21 +73,21 @@ class SprintService:
     def get_sprint(self, sprint_id: str) -> Optional[SprintResponse]:
         """
         Retrieve a sprint by ID (public view - no admin token hash).
-        
+
         Args:
             sprint_id: Sprint identifier
-            
+
         Returns:
             SprintResponse or None if not found
         """
         sprint_ref = self.db.collection('sprints').document(sprint_id)
         sprint_doc = sprint_ref.get()
-        
+
         if not sprint_doc.exists:
             return None
-        
+
         data = sprint_doc.to_dict()
-        
+
         return SprintResponse(
             sprint_id=sprint_id,
             title=data['title'],
@@ -104,26 +104,26 @@ class SprintService:
     def update_sprint(self, sprint_id: str, update_data: SprintUpdate) -> Optional[SprintResponse]:
         """
         Update a sprint (requires admin token).
-        
+
         Args:
             sprint_id: Sprint identifier
             update_data: Update data including admin token
-            
+
         Returns:
             Updated SprintResponse or None if not found/unauthorized
         """
         sprint_ref = self.db.collection('sprints').document(sprint_id)
         sprint_doc = sprint_ref.get()
-        
+
         if not sprint_doc.exists:
             return None
-        
+
         data = sprint_doc.to_dict()
-        
+
         # Validate admin token
         if not self.auth_service.validate_admin_token(update_data.admin_token, data['admin_token_hash']):
             raise PermissionError("Invalid admin token")
-        
+
         # Build update dict (only include provided fields)
         update_dict = {}
         if update_data.title is not None:
@@ -138,40 +138,40 @@ class SprintService:
             update_dict['support_budget'] = update_data.support_budget
         if update_data.email_verification_required is not None:
             update_dict['email_verification_required'] = update_data.email_verification_required
-        
+
         update_dict['updated_at'] = firestore.SERVER_TIMESTAMP
-        
+
         sprint_ref.update(update_dict)
-        
+
         # Return updated sprint
         return self.get_sprint(sprint_id)
 
     def archive_sprint(self, sprint_id: str, admin_token: str) -> Optional[SprintResponse]:
         """
         Archive a sprint (requires admin token).
-        
+
         Args:
             sprint_id: Sprint identifier
             admin_token: Admin token for authorization
-            
+
         Returns:
             Updated SprintResponse or None if not found/unauthorized
         """
         sprint_ref = self.db.collection('sprints').document(sprint_id)
         sprint_doc = sprint_ref.get()
-        
+
         if not sprint_doc.exists:
             return None
-        
+
         data = sprint_doc.to_dict()
-        
+
         # Validate admin token
         if not self.auth_service.validate_admin_token(admin_token, data['admin_token_hash']):
             raise PermissionError("Invalid admin token")
-        
+
         sprint_ref.update({
             'is_archived': True,
             'updated_at': firestore.SERVER_TIMESTAMP
         })
-        
+
         return self.get_sprint(sprint_id)

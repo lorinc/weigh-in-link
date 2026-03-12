@@ -26,6 +26,9 @@ if [ -z "$PROJECT_ID" ]; then
     exit 1
 fi
 
+# Set GCP_PROJECT_ID environment variable for consistency
+export GCP_PROJECT_ID="$PROJECT_ID"
+
 # Run pre-flight checks unless skipped
 if [ "$SKIP_PREFLIGHT" != "true" ]; then
     echo -e "${BLUE}Running pre-flight checks...${NC}"
@@ -74,35 +77,24 @@ if [ "$ENVIRONMENT" = "production" ]; then
     fi
 fi
 
-# Step 1: Build Docker image
-echo -e "${BLUE}Step 1: Building Docker image...${NC}"
+# Step 1: Build and test using Cloud Build
+echo -e "${BLUE}Step 1: Building and testing with Cloud Build...${NC}"
 COMMIT_SHA=$(git rev-parse --short HEAD 2>/dev/null || echo "local")
 IMAGE_TAG="gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA"
-IMAGE_LATEST="gcr.io/$PROJECT_ID/weighin-backend:latest"
 
+# Navigate to repository root
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+cd "$REPO_ROOT"
+
+# Run Cloud Build with proper configuration
 gcloud builds submit \
-    --config=<(cat <<EOF
-steps:
-  - name: 'gcr.io/cloud-builders/docker'
-    args:
-      - 'build'
-      - '-t'
-      - '$IMAGE_TAG'
-      - '-t'
-      - '$IMAGE_LATEST'
-      - '-f'
-      - 'infrastructure/docker/backend.Dockerfile'
-      - '.'
-images:
-  - '$IMAGE_TAG'
-  - '$IMAGE_LATEST'
-EOF
-) \
-    --timeout=10m \
-    --machine-type=n1-highcpu-8 \
+    --config=infrastructure/cloudbuild/cloudbuild-v2.yaml \
+    --substitutions=COMMIT_SHA="$COMMIT_SHA",_ENVIRONMENT="$ENVIRONMENT" \
+    --timeout=20m \
     .
 
-echo -e "${GREEN}✓ Image built: $IMAGE_TAG${NC}"
+echo -e "${GREEN}✓ Build completed: $IMAGE_TAG${NC}"
 echo ""
 
 # Step 2: Deploy to Cloud Run

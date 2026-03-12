@@ -144,9 +144,11 @@ fi
 # 7. Check terraform.tfvars exists for environment
 echo ""
 echo "7. Checking Terraform configuration..."
-TFVARS_PATH="infrastructure/terraform/environments/${ENVIRONMENT}/terraform.tfvars"
+# Get repository root (script is in infrastructure/scripts/)
+REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+TFVARS_PATH="${REPO_ROOT}/infrastructure/terraform/environments/${ENVIRONMENT}/terraform.tfvars"
 if [ -f "$TFVARS_PATH" ]; then
-    success "terraform.tfvars exists: $TFVARS_PATH"
+    success "terraform.tfvars exists: infrastructure/terraform/environments/${ENVIRONMENT}/terraform.tfvars"
     # Check if it contains required variables
     if grep -q "project_id" "$TFVARS_PATH" && grep -q "alert_email" "$TFVARS_PATH"; then
         success "Required variables present in terraform.tfvars"
@@ -154,7 +156,7 @@ if [ -f "$TFVARS_PATH" ]; then
         warning "terraform.tfvars may be missing required variables (project_id, alert_email)"
     fi
 else
-    error "terraform.tfvars not found: $TFVARS_PATH"
+    error "terraform.tfvars not found: infrastructure/terraform/environments/${ENVIRONMENT}/terraform.tfvars"
 fi
 
 # 8. Check Docker is available (for local builds)

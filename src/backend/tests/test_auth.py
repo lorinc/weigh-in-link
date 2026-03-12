@@ -2,9 +2,6 @@
 Unit tests for authentication service.
 """
 
-import pytest
-import jwt
-from datetime import datetime, timedelta
 from services.auth import AuthService
 
 
