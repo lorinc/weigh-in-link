@@ -23,12 +23,6 @@ variable "backend_service_name" {
   type        = string
 }
 
-variable "frontend_service_name" {
-  description = "Name of frontend Cloud Run service"
-  type        = string
-}
-
-
 resource "google_monitoring_notification_channel" "email" {
   display_name = "Email Notification - ${var.environment}"
   type         = "email"

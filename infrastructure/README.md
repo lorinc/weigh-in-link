@@ -1,6 +1,8 @@
 # Weigh-In Sprint - Infrastructure
 
-This directory contains all infrastructure-as-code for deploying Weigh-In Sprint to Google Cloud Platform.
+**One-button deployment** via Cloud Build. Push to `main` → automatic deploy to staging.
+
+See `QUICK_DEPLOY.md` for setup instructions.
 
 ## Tech Stack
 
@@ -14,6 +16,7 @@ This directory contains all infrastructure-as-code for deploying Weigh-In Sprint
 - Firestore Native mode
 - Cloud Storage + CDN
 - Cloud Monitoring
+- **Region:** europe-west1 (Belgium) - EU data residency + Gemini models
 
 **Why Python over Node.js?**
 - 6 dependencies vs 400+
@@ -64,60 +67,36 @@ The Dockerfile is simple for Python - just install dependencies and run the app.
 
 ## Quick Start
 
-### 1. Set up GCP Project
+**For one-button deployment:** See `QUICK_DEPLOY.md`
 
+**Manual deployment:**
 ```bash
-# Set project ID
-export PROJECT_ID="weighin-sprint-prod"
+# One-time setup
+export PROJECT_ID="your-project-id"
 gcloud config set project $PROJECT_ID
 
-# Enable required APIs
-gcloud services enable \
-  run.googleapis.com \
-  sql-component.googleapis.com \
-  sqladmin.googleapis.com \
-  firestore.googleapis.com \
-  storage-api.googleapis.com \
-  cloudscheduler.googleapis.com \
-  cloudtasks.googleapis.com \
-  secretmanager.googleapis.com \
-  cloudbuild.googleapis.com \
-  containerregistry.googleapis.com \
-  monitoring.googleapis.com \
-  logging.googleapis.com
+# Enable APIs (see QUICK_DEPLOY.md for full list)
+gcloud services enable run.googleapis.com firestore.googleapis.com cloudbuild.googleapis.com
+
+# Deploy via Cloud Build
+gcloud builds submit --config=infrastructure/cloudbuild/cloudbuild-staging.yaml
 ```
 
-### 2. Deploy Infrastructure (Staging)
-
-```bash
-cd infrastructure/terraform/environments/staging
-terraform init
-terraform plan
-terraform apply
-```
-
-### 3. Deploy Infrastructure (Production)
-
-```bash
-cd infrastructure/terraform/environments/production
-terraform init
-terraform plan
-terraform apply
-```
+Terraform runs automatically in the Cloud Build pipeline.
 
 ## CI/CD Pipeline
 
 The Cloud Build pipeline automatically:
-1. Installs dependencies
-2. Runs linting
-3. Runs unit tests
-4. Runs security scans (npm audit, Snyk)
-5. Builds Docker images
-6. Scans containers for vulnerabilities
+1. Installs Python dependencies
+2. Runs linting (ruff)
+3. Runs unit tests (pytest)
+4. Runs security scans (pip-audit, Snyk)
+5. Builds Docker image
+6. Scans container for vulnerabilities
 7. Deploys to staging
-8. Runs smoke tests
+8. Runs health checks
 9. (Manual approval for production)
-10. Deploys to production
+10. Deploys to production with gradual rollout
 
 ## Security
 
@@ -138,13 +117,15 @@ The Cloud Build pipeline automatically:
 ## Cost Estimate (POC with ~200 users/day)
 
 ### Free Tier Architecture
-- **Cloud Run (Backend + Frontend):** $0/month (within free tier)
+- **Cloud Run (Backend):** $0/month (within free tier)
 - **Firestore:** $0/month (within free tier)
 - **Cloud Storage:** $0/month (within free tier)
 - **Cloud Monitoring:** $0/month (basic metrics)
 - **Cloud Build:** $0/month (120 free build-minutes/day)
 
 **Total: $0/month** 🎉
+
+**Note:** Frontend will be added in Sprint 2 (Next.js)
 
 ### Free Tier Limits
 - **Cloud Run:** 2M requests/month, 360K GB-seconds/month

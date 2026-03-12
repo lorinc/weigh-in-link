@@ -6,7 +6,7 @@ variable "project_id" {
 variable "region" {
   description = "GCP region for resources"
   type        = string
-  default     = "us-central1"
+  default     = "europe-west1"
 }
 
 variable "environment" {
@@ -30,18 +30,6 @@ variable "backend_max_instances" {
   default     = 200
 }
 
-variable "frontend_min_instances" {
-  description = "Minimum number of Cloud Run frontend instances"
-  type        = number
-  default     = 1
-}
-
-variable "frontend_max_instances" {
-  description = "Maximum number of Cloud Run frontend instances"
-  type        = number
-  default     = 100
-}
-
 variable "backend_cpu" {
   description = "CPU allocation for backend containers"
   type        = string
@@ -52,30 +40,6 @@ variable "backend_memory" {
   description = "Memory allocation for backend containers"
   type        = string
   default     = "512Mi"
-}
-
-variable "frontend_cpu" {
-  description = "CPU allocation for frontend containers"
-  type        = string
-  default     = "1"
-}
-
-variable "frontend_memory" {
-  description = "Memory allocation for frontend containers"
-  type        = string
-  default     = "256Mi"
-}
-
-variable "enable_cdn" {
-  description = "Enable Cloud CDN"
-  type        = bool
-  default     = true
-}
-
-variable "enable_cloud_armor" {
-  description = "Enable Cloud Armor WAF"
-  type        = bool
-  default     = true
 }
 
 variable "alert_email" {

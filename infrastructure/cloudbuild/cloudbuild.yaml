@@ -59,7 +59,7 @@ steps:
       - 'infrastructure/docker/backend.Dockerfile'
       - '.'
     id: 'build-backend-image'
-    waitFor: ['unit-tests-backend', 'lint-backend', 'npm-audit-backend', 'snyk-scan-backend']
+    waitFor: ['unit-tests-backend', 'lint-backend', 'pip-audit-backend', 'snyk-scan-backend']
 
   # 7. Scan backend container for vulnerabilities
   - name: 'gcr.io/cloud-builders/gcloud'

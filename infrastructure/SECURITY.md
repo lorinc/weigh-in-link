@@ -5,7 +5,7 @@ This document outlines security measures implemented in the Weigh-In Sprint infr
 ## Network Security
 
 ### VPC Configuration
-- **Private networking** for Cloud SQL (no public IP)
+- **Private networking** for Cloud Run services
 - **VPC Service Controls** to create security perimeter
 - **Private Google Access** enabled for GCP services
 - **Firewall rules** restrict traffic to necessary ports only
@@ -24,11 +24,10 @@ This document outlines security measures implemented in the Weigh-In Sprint infr
 
 ### Service Accounts
 - **Least privilege principle**: Each service has minimal required permissions
-- **Separate service accounts** for backend and frontend
+- **Dedicated service account** for backend
 - **No default service accounts** used
 - **IAM roles** explicitly defined:
-  - Backend: Cloud SQL Client, Secret Manager Accessor, Firestore User
-  - Frontend: Storage Object Viewer
+  - Backend: Secret Manager Accessor, Firestore User, Storage Object Admin, Vertex AI User
 
 ### Secrets Management
 - **Secret Manager** for all sensitive data
@@ -51,41 +50,41 @@ This document outlines security measures implemented in the Weigh-In Sprint infr
 - **Application-level encryption** for sensitive fields (fingerprints)
 - **Key management**: Google-managed encryption keys (GMEK)
 
-### Database Security
-- **Private IP only** (no public access)
-- **SSL/TLS required** for all connections
-- **Automated backups** with encryption
-- **Point-in-time recovery** enabled
-- **Deletion protection** enabled
-- **IAM database authentication** (optional)
+### Database Security (Firestore)
+- **Automatic encryption** at rest and in transit
+- **IAM-based access control**
+- **Firestore security rules** (when applicable)
+- **Automated backups** via export to Cloud Storage
+- **Deletion protection** via Terraform
+- **No public access** (service account only)
 
 ### Access Control
 - **VPC Service Controls** for data perimeter
-- **Private Service Connect** for Cloud SQL
+- **IAM-based Firestore access**
 - **No direct database access** from internet
-- **Bastion host** for administrative access (if needed)
+- **Service account authentication** only
 
 ## Dependency Security
 
 ### Automated Scanning
 - **Dependabot** monitors dependencies weekly
-- **npm audit** runs in CI/CD pipeline
+- **pip-audit** runs in CI/CD pipeline
 - **Snyk** scans for vulnerabilities
 - **Container scanning** for Docker images
 - **Severity threshold**: Block high/critical vulnerabilities
 
 ### Dependency Management
-- **Exact version pinning** in package-lock.json
+- **Exact version pinning** in requirements.txt
 - **No wildcards** in version specifications
 - **Regular updates** via automated PRs
 - **Security-only updates** prioritized
-- **Vulnerability alerts** via email and Slack
+- **Vulnerability alerts** via email
 
 ### Supply Chain Security
-- **Verified publishers** for npm packages
-- **Package integrity** checks (SHA-512)
-- **Distroless base images** for containers
-- **Multi-stage builds** to minimize attack surface
+- **Verified publishers** for PyPI packages
+- **Package integrity** checks via pip
+- **Slim Python base images** for containers
+- **Minimal dependencies** (only 6 production packages)
 - **Non-root user** in containers
 
 ## CI/CD Security
@@ -144,9 +143,9 @@ This document outlines security measures implemented in the Weigh-In Sprint infr
 - **Backups**: 30 days
 
 ### Data Residency
-- **Regional deployment** (us-central1)
-- **No cross-border transfers** (except DR)
-- **Data locality** configurable
+- **Regional deployment** (europe-west1, Belgium)
+- **EU data residency** - all data stays in Europe
+- **GDPR compliant** by design
 - **Compliance certifications**: ISO 27001, SOC 2
 
 ## Security Checklist

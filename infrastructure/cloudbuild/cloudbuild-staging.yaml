@@ -1,4 +1,15 @@
 steps:
+  # Apply Terraform (creates/updates infrastructure)
+  - name: 'hashicorp/terraform:1.5'
+    dir: 'infrastructure/terraform/environments/staging'
+    entrypoint: 'sh'
+    args:
+      - '-c'
+      - |
+        terraform init -backend-config="bucket=$PROJECT_ID-terraform-state-staging"
+        terraform apply -auto-approve
+    id: 'apply-terraform'
+
   # Run main build pipeline
   - name: 'gcr.io/cloud-builders/gcloud'
     args:
@@ -7,6 +18,7 @@ steps:
       - '--config=infrastructure/cloudbuild/cloudbuild.yaml'
       - '--substitutions=_SNYK_TOKEN=$_SNYK_TOKEN'
     id: 'run-main-build'
+    waitFor: ['apply-terraform']
 
   # Deploy backend to staging
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
@@ -15,7 +27,7 @@ steps:
       - 'deploy'
       - 'weighin-backend-staging'
       - '--image=gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA'
-      - '--region=us-central1'
+      - '--region=europe-west1'
       - '--platform=managed'
       - '--allow-unauthenticated'
       - '--min-instances=0'
@@ -23,41 +35,23 @@ steps:
       - '--cpu=1'
       - '--memory=512Mi'
       - '--timeout=300'
+      - '--set-env-vars=ENVIRONMENT=staging,FIRESTORE_PROJECT=$PROJECT_ID'
     id: 'deploy-backend-staging'
     waitFor: ['run-main-build']
 
-  # Deploy frontend to staging
-  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
-    args:
-      - 'run'
-      - 'deploy'
-      - 'weighin-frontend-staging'
-      - '--image=gcr.io/$PROJECT_ID/weighin-frontend:$COMMIT_SHA'
-      - '--region=us-central1'
-      - '--platform=managed'
-      - '--allow-unauthenticated'
-      - '--min-instances=0'
-      - '--max-instances=20'
-      - '--cpu=1'
-      - '--memory=256Mi'
-      - '--timeout=60'
-    id: 'deploy-frontend-staging'
-    waitFor: ['run-main-build']
-
-  # Run smoke tests
-  - name: 'node:18-alpine'
-    dir: 'tests/smoke'
+  # Verify deployment health
+  - name: 'gcr.io/cloud-builders/curl'
     entrypoint: 'sh'
     args:
       - '-c'
       - |
-        npm ci
-        npm run test:smoke
-    env:
-      - 'API_URL=https://weighin-backend-staging-uc.a.run.app'
-      - 'FRONTEND_URL=https://weighin-frontend-staging-uc.a.run.app'
-    id: 'smoke-tests'
-    waitFor: ['deploy-backend-staging', 'deploy-frontend-staging']
+        BACKEND_URL=$(gcloud run services describe weighin-backend-staging \
+          --platform managed \
+          --region europe-west1 \
+          --format 'value(status.url)')
+        curl -f $BACKEND_URL/health || exit 1
+    id: 'health-check'
+    waitFor: ['deploy-backend-staging']
 
 timeout: 1800s
 

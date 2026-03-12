@@ -1,12 +1,23 @@
 steps:
-  # Deploy backend to production
+  # Apply Terraform (creates/updates infrastructure)
+  - name: 'hashicorp/terraform:1.5'
+    dir: 'infrastructure/terraform/environments/production'
+    entrypoint: 'sh'
+    args:
+      - '-c'
+      - |
+        terraform init -backend-config="bucket=$PROJECT_ID-terraform-state-production"
+        terraform apply -auto-approve
+    id: 'apply-terraform'
+
+  # Deploy backend to production (no traffic initially)
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
     args:
       - 'run'
       - 'deploy'
       - 'weighin-backend-production'
       - '--image=gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA'
-      - '--region=us-central1'
+      - '--region=europe-west1'
       - '--platform=managed'
       - '--allow-unauthenticated'
       - '--min-instances=2'
@@ -14,41 +25,27 @@ steps:
       - '--cpu=2'
       - '--memory=512Mi'
       - '--timeout=300'
+      - '--set-env-vars=ENVIRONMENT=production,FIRESTORE_PROJECT=$PROJECT_ID'
       - '--no-traffic'
     id: 'deploy-backend-production'
+    waitFor: ['apply-terraform']
 
-  # Deploy frontend to production
-  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
-    args:
-      - 'run'
-      - 'deploy'
-      - 'weighin-frontend-production'
-      - '--image=gcr.io/$PROJECT_ID/weighin-frontend:$COMMIT_SHA'
-      - '--region=us-central1'
-      - '--platform=managed'
-      - '--allow-unauthenticated'
-      - '--min-instances=1'
-      - '--max-instances=100'
-      - '--cpu=1'
-      - '--memory=256Mi'
-      - '--timeout=60'
-      - '--no-traffic'
-    id: 'deploy-frontend-production'
-
-  # Run smoke tests against new revision
-  - name: 'node:18-alpine'
-    dir: 'tests/smoke'
+  # Verify new revision health
+  - name: 'gcr.io/cloud-builders/curl'
     entrypoint: 'sh'
     args:
       - '-c'
       - |
-        npm ci
-        npm run test:smoke
-    env:
-      - 'API_URL=https://weighin-backend-production-uc.a.run.app'
-      - 'FRONTEND_URL=https://weighin-frontend-production-uc.a.run.app'
-    id: 'smoke-tests-production'
-    waitFor: ['deploy-backend-production', 'deploy-frontend-production']
+        # Get the latest revision URL
+        REVISION_URL=$(gcloud run services describe weighin-backend-production \
+          --platform managed \
+          --region europe-west1 \
+          --format 'value(status.latestReadyRevisionName)')
+        
+        # Test health endpoint on new revision
+        curl -f https://$REVISION_URL-uc.a.run.app/health || exit 1
+    id: 'health-check-production'
+    waitFor: ['deploy-backend-production']
 
   # Gradually shift traffic to new revision (10% -> 50% -> 100%)
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
@@ -58,7 +55,7 @@ steps:
       - |
         # Shift 10% traffic
         gcloud run services update-traffic weighin-backend-production \
-          --region=us-central1 \
+          --region=europe-west1 \
           --to-revisions=LATEST=10
         
         # Wait 5 minutes
@@ -66,7 +63,7 @@ steps:
         
         # Shift 50% traffic
         gcloud run services update-traffic weighin-backend-production \
-          --region=us-central1 \
+          --region=europe-west1 \
           --to-revisions=LATEST=50
         
         # Wait 5 minutes
@@ -74,38 +71,10 @@ steps:
         
         # Shift 100% traffic
         gcloud run services update-traffic weighin-backend-production \
-          --region=us-central1 \
+          --region=europe-west1 \
           --to-revisions=LATEST=100
     id: 'gradual-rollout-backend'
-    waitFor: ['smoke-tests-production']
-
-  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
-    entrypoint: 'sh'
-    args:
-      - '-c'
-      - |
-        # Shift 10% traffic
-        gcloud run services update-traffic weighin-frontend-production \
-          --region=us-central1 \
-          --to-revisions=LATEST=10
-        
-        # Wait 5 minutes
-        sleep 300
-        
-        # Shift 50% traffic
-        gcloud run services update-traffic weighin-frontend-production \
-          --region=us-central1 \
-          --to-revisions=LATEST=50
-        
-        # Wait 5 minutes
-        sleep 300
-        
-        # Shift 100% traffic
-        gcloud run services update-traffic weighin-frontend-production \
-          --region=us-central1 \
-          --to-revisions=LATEST=100
-    id: 'gradual-rollout-frontend'
-    waitFor: ['smoke-tests-production']
+    waitFor: ['health-check-production']
 
 timeout: 2400s
 

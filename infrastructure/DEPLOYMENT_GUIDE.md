@@ -29,30 +29,23 @@ This guide walks through deploying the Weigh-In Sprint infrastructure to Google 
 ```bash
 gcloud services enable \
   run.googleapis.com \
-  sql-component.googleapis.com \
-  sqladmin.googleapis.com \
   firestore.googleapis.com \
   storage-api.googleapis.com \
-  cloudscheduler.googleapis.com \
-  cloudtasks.googleapis.com \
   secretmanager.googleapis.com \
   cloudbuild.googleapis.com \
   containerregistry.googleapis.com \
   monitoring.googleapis.com \
-  logging.googleapis.com \
-  compute.googleapis.com \
-  servicenetworking.googleapis.com \
-  aiplatform.googleapis.com
+  logging.googleapis.com
 ```
 
 ## Step 2: Create Terraform State Bucket
 
 ```bash
 # For staging
-gsutil mb -p $PROJECT_ID -l us-central1 gs://weighin-terraform-state-staging
+gsutil mb -p $PROJECT_ID -l europe-west1 gs://weighin-terraform-state-staging
 
 # For production
-gsutil mb -p $PROJECT_ID -l us-central1 gs://weighin-terraform-state-production
+gsutil mb -p $PROJECT_ID -l europe-west1 gs://weighin-terraform-state-production
 
 # Enable versioning
 gsutil versioning set on gs://weighin-terraform-state-staging
@@ -133,11 +126,11 @@ terraform apply
 
 This will create:
 - Firestore database (Native mode)
-- Cloud Run services (backend and frontend)
+- Cloud Run backend service (Python/FastAPI)
 - Cloud Storage bucket for static assets
 - VPC network (minimal configuration)
 - Monitoring dashboards and alerts
-- Service accounts with appropriate permissions
+- Backend service account with appropriate permissions
 
 **Expected time:** 3-5 minutes
 
@@ -181,27 +174,21 @@ gcloud secrets add-iam-policy-binding snyk-token \
 
 ## Step 6: Initial Deployment
 
-### Build and Push Initial Images
+### Build and Push Initial Backend Image
 
 ```bash
 # Build backend image
-cd src/backend
 gcloud builds submit \
   --tag gcr.io/$PROJECT_ID/weighin-backend:latest \
-  -f ../../infrastructure/docker/backend.Dockerfile \
-  ../..
-
-# Build frontend image
-cd ../frontend
-gcloud builds submit \
-  --tag gcr.io/$PROJECT_ID/weighin-frontend:latest \
-  -f ../../infrastructure/docker/frontend.Dockerfile \
-  ../..
+  -f infrastructure/docker/backend.Dockerfile \
+  .
 ```
 
 ### Deploy to Cloud Run
 
-The Terraform configuration will automatically deploy the latest images to Cloud Run.
+The Terraform configuration will automatically deploy the backend image to Cloud Run.
+
+**Note:** Frontend will be added in Sprint 2.
 
 ## Step 7: Verify Deployment
 
@@ -209,19 +196,15 @@ The Terraform configuration will automatically deploy the latest images to Cloud
 
 ```bash
 # List services
-gcloud run services list --platform=managed --region=us-central1
+gcloud run services list --platform=managed --region=europe-west1
 
 # Get backend URL
 gcloud run services describe weighin-backend-staging \
   --platform=managed \
-  --region=us-central1 \
+  --region=europe-west1 \
   --format='value(status.url)'
 
-# Get frontend URL
-gcloud run services describe weighin-frontend-staging \
-  --platform=managed \
-  --region=us-central1 \
-  --format='value(status.url)'
+# Note: Frontend will be added in Sprint 2
 ```
 
 ### Test Health Endpoints
@@ -233,14 +216,14 @@ curl https://weighin-backend-staging-XXXXX.run.app/health
 # Expected response: {"status": "ok"}
 ```
 
-### Check Database
+### Check Firestore Database
 
 ```bash
-# List Cloud SQL instances
-gcloud sql instances list
+# Verify Firestore database exists
+gcloud firestore databases list
 
-# Get instance details
-gcloud sql instances describe weighin-db-staging
+# Check Firestore collections (after data is added)
+gcloud firestore collections list
 ```
 
 ### View Monitoring Dashboard
@@ -261,7 +244,7 @@ npm install
 
 # Set environment variables
 export GCP_PROJECT_ID="your-project-id"
-export GCP_REGION="us-central1"
+export GCP_REGION="europe-west1"
 export ENVIRONMENT="staging"
 
 # Run tests
@@ -301,8 +284,8 @@ Error: High severity vulnerabilities found
 ```
 
 **Solution:**
-1. Update dependencies: `npm audit fix`
-2. Review and update package versions
+1. Update dependencies: `pip install --upgrade -r requirements.txt`
+2. Review and update package versions in requirements.txt
 3. Re-run build
 
 ### Monitoring Alerts Not Working
@@ -326,13 +309,13 @@ Alert policy exists but no notifications
 gcloud run revisions list \
   --service=weighin-backend-staging \
   --platform=managed \
-  --region=us-central1
+  --region=europe-west1
 
 # Rollback to previous revision
 gcloud run services update-traffic weighin-backend-staging \
   --to-revisions=REVISION_NAME=100 \
   --platform=managed \
-  --region=us-central1
+  --region=europe-west1
 ```
 
 ### Rollback Terraform Changes

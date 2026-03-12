@@ -35,12 +35,6 @@ resource "google_service_account" "backend" {
   description  = "Service account for backend Cloud Run service"
 }
 
-resource "google_service_account" "frontend" {
-  account_id   = "weighin-frontend-${var.environment}"
-  display_name = "Weigh-In Frontend Service Account (${var.environment})"
-  description  = "Service account for frontend Cloud Run service"
-}
-
 # Grant backend service account access to Secret Manager
 resource "google_project_iam_member" "backend_secret_accessor" {
   project = var.project_id
@@ -105,17 +99,6 @@ resource "google_storage_bucket_iam_member" "static_assets_public" {
   member = "allUsers"
 }
 
-# Networking Module
-module "networking" {
-  source = "./modules/networking"
-  
-  project_id         = var.project_id
-  region             = var.region
-  environment        = var.environment
-  enable_cdn         = var.enable_cdn
-  enable_cloud_armor = var.enable_cloud_armor
-}
-
 # Firestore Database
 resource "google_firestore_database" "database" {
   project     = var.project_id
@@ -142,7 +125,6 @@ module "cloud_run_backend" {
   memory             = var.backend_memory
   
   env_vars = {
-    NODE_ENV         = var.environment == "production" ? "production" : "staging"
     FIRESTORE_PROJECT = var.project_id
     ENVIRONMENT      = var.environment
   }
@@ -150,31 +132,6 @@ module "cloud_run_backend" {
   secrets = {}
   
   depends_on = [google_firestore_database.database]
-}
-
-# Cloud Run Frontend Module
-module "cloud_run_frontend" {
-  source = "./modules/cloud-run"
-  
-  project_id         = var.project_id
-  region             = var.region
-  environment        = var.environment
-  service_name       = "weighin-frontend"
-  service_account    = google_service_account.frontend.email
-  min_instances      = var.frontend_min_instances
-  max_instances      = var.frontend_max_instances
-  cpu                = var.frontend_cpu
-  memory             = var.frontend_memory
-  
-  env_vars = {
-    NODE_ENV           = var.environment == "production" ? "production" : "staging"
-    NEXT_PUBLIC_API_URL = module.cloud_run_backend.service_url
-    ENVIRONMENT        = var.environment
-  }
-  
-  secrets = {}
-  
-  depends_on = [module.cloud_run_backend]
 }
 
 # Monitoring Module
@@ -186,22 +143,4 @@ module "monitoring" {
   environment             = var.environment
   alert_email             = var.alert_email
   backend_service_name    = module.cloud_run_backend.service_name
-  frontend_service_name   = module.cloud_run_frontend.service_name
-}
-
-# CDN Backend Bucket (if CDN enabled)
-resource "google_compute_backend_bucket" "cdn_backend" {
-  count       = var.enable_cdn ? 1 : 0
-  name        = "weighin-cdn-backend-${var.environment}"
-  bucket_name = google_storage_bucket.static_assets.name
-  enable_cdn  = true
-  
-  cdn_policy {
-    cache_mode        = "CACHE_ALL_STATIC"
-    client_ttl        = 3600
-    default_ttl       = 3600
-    max_ttl           = 86400
-    negative_caching  = true
-    serve_while_stale = 86400
-  }
 }
