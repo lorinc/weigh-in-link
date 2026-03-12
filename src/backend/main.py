@@ -1,7 +1,12 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from google.cloud import firestore
+from pydantic import BaseModel, ValidationError
 import os
+
+from models.sprint import SprintCreate, SprintUpdate, SprintResponse, SprintCreateResponse
+from services.auth import AuthService
+from services.sprint_service import SprintService
 
 app = FastAPI(
     title="Weigh-In Sprint API",
@@ -18,6 +23,8 @@ app.add_middleware(
 )
 
 db = firestore.Client(project=os.getenv("FIRESTORE_PROJECT"))
+auth_service = AuthService()
+sprint_service = SprintService(db)
 
 
 @app.get("/")
@@ -37,3 +44,122 @@ async def status():
         "environment": os.getenv("ENVIRONMENT", "development"),
         "version": "0.1.0"
     }
+
+
+# Authentication endpoints
+class AdminTokenGenerateResponse(BaseModel):
+    token: str
+    token_hash: str
+
+
+class AdminTokenValidateRequest(BaseModel):
+    token: str
+    token_hash: str
+
+
+class AdminTokenValidateResponse(BaseModel):
+    valid: bool
+
+
+class SessionTokenGenerateRequest(BaseModel):
+    participant_id: str
+    sprint_id: str
+    expires_in_seconds: int = 86400
+
+
+class SessionTokenGenerateResponse(BaseModel):
+    token: str
+
+
+class SessionTokenValidateRequest(BaseModel):
+    token: str
+
+
+@app.post("/api/v1/auth/admin-token/generate", response_model=AdminTokenGenerateResponse)
+async def generate_admin_token():
+    """Generate a new admin token with bcrypt hash."""
+    token, token_hash = auth_service.generate_admin_token()
+    return AdminTokenGenerateResponse(token=token, token_hash=token_hash)
+
+
+@app.post("/api/v1/auth/admin-token/validate", response_model=AdminTokenValidateResponse)
+async def validate_admin_token(request: AdminTokenValidateRequest):
+    """Validate an admin token against its hash."""
+    valid = auth_service.validate_admin_token(request.token, request.token_hash)
+    return AdminTokenValidateResponse(valid=valid)
+
+
+@app.post("/api/v1/auth/session-token/generate", response_model=SessionTokenGenerateResponse)
+async def generate_session_token(request: SessionTokenGenerateRequest):
+    """Generate a JWT session token for a participant."""
+    token = auth_service.generate_session_token(
+        request.participant_id,
+        request.sprint_id,
+        request.expires_in_seconds
+    )
+    return SessionTokenGenerateResponse(token=token)
+
+
+@app.post("/api/v1/auth/session-token/validate")
+async def validate_session_token(request: SessionTokenValidateRequest):
+    """Validate a session token and return payload."""
+    result = auth_service.validate_session_token(request.token)
+    return result
+
+
+# Sprint CRUD endpoints
+@app.post("/api/v1/sprints", response_model=SprintCreateResponse, status_code=status.HTTP_201_CREATED)
+async def create_sprint(sprint_data: SprintCreate):
+    """Create a new sprint."""
+    try:
+        base_url = os.getenv("BASE_URL", "https://weighin.link")
+        result = sprint_service.create_sprint(sprint_data, base_url)
+        return result
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v1/sprints/{sprint_id}", response_model=SprintResponse)
+async def get_sprint(sprint_id: str):
+    """Retrieve a sprint by ID (public view)."""
+    sprint = sprint_service.get_sprint(sprint_id)
+    if sprint is None:
+        raise HTTPException(status_code=404, detail="Sprint not found")
+    return sprint
+
+
+class ArchiveSprintRequest(BaseModel):
+    admin_token: str
+
+
+@app.patch("/api/v1/sprints/{sprint_id}", response_model=SprintResponse)
+async def update_sprint(sprint_id: str, update_data: SprintUpdate):
+    """Update a sprint (requires admin token)."""
+    if not update_data.admin_token:
+        raise HTTPException(status_code=401, detail="Admin token required")
+    
+    try:
+        sprint = sprint_service.update_sprint(sprint_id, update_data)
+        if sprint is None:
+            raise HTTPException(status_code=404, detail="Sprint not found")
+        return sprint
+    except PermissionError:
+        raise HTTPException(status_code=403, detail="Invalid admin token")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/v1/sprints/{sprint_id}/archive", response_model=SprintResponse)
+async def archive_sprint(sprint_id: str, request: ArchiveSprintRequest):
+    """Archive a sprint (requires admin token)."""
+    try:
+        sprint = sprint_service.archive_sprint(sprint_id, request.admin_token)
+        if sprint is None:
+            raise HTTPException(status_code=404, detail="Sprint not found")
+        return sprint
+    except PermissionError:
+        raise HTTPException(status_code=403, detail="Invalid admin token")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

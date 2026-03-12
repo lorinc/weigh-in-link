@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isAdmin() {
+      return request.auth != null && request.auth.token.admin == true;
+    }
+    
+    function isParticipant(participantId) {
+      return request.auth != null && request.auth.uid == participantId;
+    }
+    
+    // Sprint documents are readable by anyone
+    match /sprints/{sprintId} {
+      allow read: if true;
+      allow create: if true; // Anyone can create a sprint
+      allow update: if isAdmin(); // Only admin can update
+      allow delete: if isAdmin(); // Only admin can delete
+      
+      // Participants subcollection
+      match /participants/{participantId} {
+        allow read: if true; // Anyone can read participant pseudonyms
+        allow create: if true; // First-time identification
+        allow update: if isParticipant(participantId) || isAdmin();
+        allow delete: if isAdmin();
+      }
+      
+      // Topics subcollection
+      match /topics/{topicId} {
+        allow read: if true; // Anyone can read topics
+        allow create: if isAuthenticated(); // Identified participants only
+        allow update: if isParticipant(resource.data.participant_id) || isAdmin();
+        allow delete: if isAdmin();
+        
+        // Support allocations subcollection
+        match /support_allocations/{participantId} {
+          allow read: if isParticipant(participantId) || isAdmin();
+          allow write: if isParticipant(participantId);
+        }
+        
+        // Participant notes subcollection
+        match /participant_notes/{participantId} {
+          allow read: if true; // Anyone can read notes
+          allow write: if isParticipant(participantId);
+        }
+        
+        // Creator notes subcollection (admin only)
+        match /creator_notes/{noteId} {
+          allow read: if true; // Anyone can read creator notes
+          allow write: if isAdmin();
+        }
+      }
+      
+      // Reports subcollection
+      match /reports/{reportId} {
+        allow read: if isAdmin(); // Only admin can read reports
+        allow create: if isAuthenticated(); // Any participant can create reports
+        allow update: if isAdmin();
+        allow delete: if isAdmin();
+      }
+      
+      // Fingerprint logs subcollection
+      match /fingerprint_logs/{logId} {
+        allow read: if isAdmin(); // Only admin can read logs
+        allow create: if true; // System can create logs
+        allow update: if isAdmin();
+        allow delete: if isAdmin();
+      }
+    }
+  }
+}
