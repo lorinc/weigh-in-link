@@ -1,24 +1,16 @@
-# Stage 1: Build
-FROM node:18-alpine AS builder
+FROM python:3.11-slim
 
 WORKDIR /app
 
-COPY src/backend/package*.json ./
+COPY src/backend/requirements.txt .
 
-RUN npm ci --only=production
+RUN pip install --no-cache-dir -r requirements.txt
 
-COPY src/backend/ ./
+COPY src/backend/ .
 
-# Stage 2: Production
-FROM gcr.io/distroless/nodejs18-debian11
-
-WORKDIR /app
-
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app ./
-
-USER nonroot:nonroot
+RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+USER appuser
 
 EXPOSE 8080
 
-CMD ["index.js"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080"]

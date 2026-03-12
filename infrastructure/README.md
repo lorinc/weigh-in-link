@@ -2,6 +2,26 @@
 
 This directory contains all infrastructure-as-code for deploying Weigh-In Sprint to Google Cloud Platform.
 
+## Tech Stack
+
+**Backend:**
+- Python 3.11+ with FastAPI
+- Firestore (NoSQL database)
+- Only 6 production dependencies
+
+**Infrastructure:**
+- Google Cloud Run (serverless containers)
+- Firestore Native mode
+- Cloud Storage + CDN
+- Cloud Monitoring
+
+**Why Python over Node.js?**
+- 6 dependencies vs 400+
+- Smaller containers (~100MB vs ~500MB)
+- Faster builds
+- Fewer security vulnerabilities
+- Simpler maintenance
+
 ## Structure
 
 ```
@@ -12,7 +32,6 @@ infrastructure/
 │   ├── outputs.tf     # Output values
 │   ├── modules/       # Reusable Terraform modules
 │   │   ├── cloud-run/
-│   │   ├── cloud-sql/
 │   │   ├── networking/
 │   │   └── monitoring/
 │   └── environments/  # Environment-specific configs
@@ -23,8 +42,7 @@ infrastructure/
 │   ├── cloudbuild-staging.yaml
 │   └── cloudbuild-production.yaml
 └── docker/            # Dockerfiles
-    ├── backend.Dockerfile
-    └── frontend.Dockerfile
+    └── backend.Dockerfile  # Python container
 ```
 
 ## Prerequisites
@@ -33,6 +51,16 @@ infrastructure/
 - Terraform >= 1.5.0
 - GCP project created
 - Required APIs enabled
+
+## Why Dockerfiles for Managed Services?
+
+Cloud Run is a **managed container service** - no VMs, but it runs your code in containers:
+- You provide a Dockerfile
+- Cloud Run builds and runs the container
+- Auto-scales from 0 to N instances
+- You only pay for actual usage (free tier for POC)
+
+The Dockerfile is simple for Python - just install dependencies and run the app.
 
 ## Quick Start
 
