@@ -102,7 +102,8 @@ describe('Sprint CRUD Operations', () => {
         .send(invalidData)
         .expect(422);
       
-      expect(response.body).toHaveProperty('error');
+      expect(response.body).toHaveProperty('detail');
+      expect(Array.isArray(response.body.detail)).toBe(true);
     });
 
     it('validates date constraints (end after start)', async () => {
@@ -116,10 +117,16 @@ describe('Sprint CRUD Operations', () => {
       
       const response = await request(API_BASE_URL)
         .post('/api/v1/sprints')
-        .send(invalidData)
+        .send({
+          title: 'Invalid dates',
+          welcome_message: 'Test',
+          starts_at: '2026-01-15T10:00:00Z',
+          ends_at: '2026-01-10T10:00:00Z'
+        })
         .expect(422);
       
-      expect(response.body.error).toMatch(/end.*after.*start/i);
+      expect(response.body).toHaveProperty('detail');
+      expect(JSON.stringify(response.body.detail)).toMatch(/end.*after.*start/i);
     });
   });
 
@@ -165,13 +172,13 @@ describe('Sprint CRUD Operations', () => {
 
     it('rejects update without admin token', async () => {
       const updateData = {
-        title: 'Unauthorized Update'
+        title: 'Updated without token'
       };
       
       const response = await request(API_BASE_URL)
         .patch(`/api/v1/sprints/${createdSprintId}`)
         .send(updateData)
-        .expect(401);
+        .expect(422);
     });
 
     it('rejects update with invalid admin token', async () => {

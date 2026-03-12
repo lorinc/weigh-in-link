@@ -28,18 +28,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-try:
-    db = firestore.Client(project=os.getenv("GCP_PROJECT_ID"))
-    auth_service = AuthService()
-    sprint_service = SprintService(db)
-except Exception as e:
-    print(f"ERROR initializing services: {e}")
-    import traceback
-    traceback.print_exc()
-    # Create dummy services to allow app to start
-    db = None
-    auth_service = None
-    sprint_service = None
+db = firestore.Client(project=os.getenv("GCP_PROJECT_ID"))
+auth_service = AuthService()
+sprint_service = SprintService(db)
 
 
 @app.get("/")

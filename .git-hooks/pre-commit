@@ -4,6 +4,23 @@
 
 set -e
 
+# Run linting on backend code before commit
+echo "Running linting checks..."
+if [ -d "src/backend" ]; then
+    cd src/backend
+    if command -v ruff &> /dev/null; then
+        ruff check . || {
+            echo "❌ ERROR: Linting failed. Fix issues before committing."
+            echo "Run: cd src/backend && ruff check . --fix"
+            exit 1
+        }
+        echo "✓ Linting passed"
+    else
+        echo "⚠ WARNING: ruff not installed, skipping linting"
+    fi
+    cd ../..
+fi
+
 RED='\033[0;31m'
 YELLOW='\033[1;33m'
 GREEN='\033[0;32m'

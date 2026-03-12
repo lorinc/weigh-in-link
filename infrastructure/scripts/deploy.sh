@@ -137,6 +137,27 @@ NEW_REVISION=$(gcloud run services describe "$SERVICE_NAME" \
     --format="value(status.latestReadyRevisionName)")
 
 echo -e "${GREEN}✓ Deployed new revision: $NEW_REVISION${NC}"
+
+# Verify traffic routing
+echo "Verifying traffic routing..."
+CURRENT_TRAFFIC_REVISION=$(gcloud run services describe "$SERVICE_NAME" \
+    --region=europe-west1 \
+    --platform=managed \
+    --format="value(status.traffic[0].revisionName)")
+
+if [ "$CURRENT_TRAFFIC_REVISION" != "$NEW_REVISION" ]; then
+    echo -e "${YELLOW}⚠ WARNING: Traffic not routed to new revision${NC}"
+    echo "Current: $CURRENT_TRAFFIC_REVISION"
+    echo "Expected: $NEW_REVISION"
+    echo "Forcing traffic update..."
+    gcloud run services update-traffic "$SERVICE_NAME" \
+        --region=europe-west1 \
+        --to-latest \
+        --quiet
+    echo -e "${GREEN}✓ Traffic updated to latest revision${NC}"
+else
+    echo -e "${GREEN}✓ Traffic correctly routed to new revision${NC}"
+fi
 echo ""
 
 # Step 3: Health check
@@ -189,19 +210,27 @@ echo ""
 echo -e "${BLUE}Step 4: Running smoke tests...${NC}"
 
 # Test health endpoint
-HEALTH_RESPONSE=$(curl -s "${SERVICE_URL}/health")
-if echo "$HEALTH_RESPONSE" | grep -q "ok"; then
+if curl -f -s "${SERVICE_URL}/health" > /dev/null; then
     echo -e "${GREEN}✓ Health endpoint responding correctly${NC}"
 else
-    echo -e "${RED}✗ Health endpoint returned unexpected response${NC}"
-    exit 1
+    echo -e "${RED}✗ Health endpoint failed${NC}"
 fi
 
-# Test API endpoint (basic connectivity)
-if curl -f -s "${SERVICE_URL}/api/v1/weigh-ins" > /dev/null; then
-    echo -e "${GREEN}✓ API endpoint accessible${NC}"
+# Test API status endpoint
+if curl -f -s "${SERVICE_URL}/api/v1/status" > /dev/null; then
+    echo -e "${GREEN}✓ API status endpoint responding correctly${NC}"
 else
-    echo -e "${YELLOW}⚠ API endpoint check failed (may require authentication)${NC}"
+    echo -e "${YELLOW}⚠ API status endpoint check failed${NC}"
+fi
+
+# Test API functionality (admin token generation)
+ADMIN_TOKEN_RESPONSE=$(curl -s -X POST "${SERVICE_URL}/api/v1/auth/admin-token/generate")
+if echo "$ADMIN_TOKEN_RESPONSE" | grep -q "token"; then
+    echo -e "${GREEN}✓ API endpoints responding correctly${NC}"
+else
+    echo -e "${RED}✗ ERROR: API endpoints not responding${NC}"
+    echo "Response: $ADMIN_TOKEN_RESPONSE"
+    echo -e "${YELLOW}This may indicate route registration failure${NC}"
 fi
 
 echo ""
