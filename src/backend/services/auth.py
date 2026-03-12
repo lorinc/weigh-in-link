@@ -25,7 +25,7 @@ class AuthService:
     def generate_admin_token() -> tuple[str, str]:
         """
         Generate a cryptographically secure admin token.
-        
+
         Returns:
             tuple: (plain_token, hashed_token)
                 - plain_token: 256-bit random token (hex encoded)
@@ -33,21 +33,21 @@ class AuthService:
         """
         # Generate 256-bit (32 bytes) random token
         token = secrets.token_hex(32)
-        
+
         # Hash the token with bcrypt
         token_hash = bcrypt.hashpw(token.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-        
+
         return token, token_hash
 
     @staticmethod
     def validate_admin_token(token: str, token_hash: str) -> bool:
         """
         Validate an admin token against its hash.
-        
+
         Args:
             token: Plain text token
             token_hash: Bcrypt hash to validate against
-            
+
         Returns:
             bool: True if token is valid, False otherwise
         """
@@ -64,12 +64,12 @@ class AuthService:
     ) -> str:
         """
         Generate a JWT session token for a participant.
-        
+
         Args:
             participant_id: Unique participant identifier
             sprint_id: Sprint identifier
             expires_in_seconds: Token expiration time (default 24 hours)
-            
+
         Returns:
             str: JWT token
         """
@@ -79,14 +79,14 @@ class AuthService:
             exp = datetime.utcnow() + timedelta(seconds=expires_in_seconds)
         else:
             exp = datetime.utcnow() + timedelta(seconds=expires_in_seconds)
-        
+
         payload = {
             'participant_id': participant_id,
             'sprint_id': sprint_id,
             'exp': exp,
             'iat': datetime.utcnow()
         }
-        
+
         token = jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
         return token
 
@@ -94,10 +94,10 @@ class AuthService:
     def validate_session_token(token: str) -> Dict[str, Any]:
         """
         Validate a session token and extract payload.
-        
+
         Args:
             token: JWT token to validate
-            
+
         Returns:
             dict: {
                 'valid': bool,

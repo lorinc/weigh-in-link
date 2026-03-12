@@ -8,12 +8,16 @@ Handles:
 - Sprint archival
 """
 
-from datetime import datetime
 from typing import Optional
-from google.cloud import firestore
-from google.cloud.firestore_v1.base_query import FieldFilter
 
-from models.sprint import SprintCreate, SprintUpdate, SprintResponse, SprintCreateResponse
+from google.cloud import firestore
+
+from models.sprint import (
+    SprintCreate,
+    SprintCreateResponse,
+    SprintResponse,
+    SprintUpdate,
+)
 from services.auth import AuthService
 
 
@@ -24,7 +28,9 @@ class SprintService:
         self.db = db
         self.auth_service = AuthService()
 
-    def create_sprint(self, sprint_data: SprintCreate, base_url: str = "https://weighin.link") -> SprintCreateResponse:
+    def create_sprint(
+        self, sprint_data: SprintCreate, base_url: str = "https://weighin.link"
+    ) -> SprintCreateResponse:
         """
         Create a new sprint.
 
@@ -121,7 +127,9 @@ class SprintService:
         data = sprint_doc.to_dict()
 
         # Validate admin token
-        if not self.auth_service.validate_admin_token(update_data.admin_token, data['admin_token_hash']):
+        if not self.auth_service.validate_admin_token(
+            update_data.admin_token, data['admin_token_hash']
+        ):
             raise PermissionError("Invalid admin token")
 
         # Build update dict (only include provided fields)
@@ -166,7 +174,9 @@ class SprintService:
         data = sprint_doc.to_dict()
 
         # Validate admin token
-        if not self.auth_service.validate_admin_token(admin_token, data['admin_token_hash']):
+        if not self.auth_service.validate_admin_token(
+            admin_token, data['admin_token_hash']
+        ):
             raise PermissionError("Invalid admin token")
 
         sprint_ref.update({
