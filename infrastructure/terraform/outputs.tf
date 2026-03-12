@@ -8,14 +8,14 @@ output "frontend_url" {
   value       = module.cloud_run_frontend.service_url
 }
 
-output "database_connection_name" {
-  description = "Cloud SQL connection name"
-  value       = module.cloud_sql.connection_name
+output "firestore_database_name" {
+  description = "Firestore database name"
+  value       = google_firestore_database.database.name
 }
 
-output "database_private_ip" {
-  description = "Private IP address of Cloud SQL instance"
-  value       = module.cloud_sql.private_ip_address
+output "firestore_location" {
+  description = "Firestore database location"
+  value       = google_firestore_database.database.location_id
 }
 
 output "vpc_network_name" {

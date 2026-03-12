@@ -105,15 +105,16 @@ terraform apply
 ```
 
 This will create:
-- VPC network and subnets
-- Cloud SQL PostgreSQL instance (ZONAL, smaller tier)
+- Firestore database (Native mode)
 - Cloud Run services (backend and frontend)
 - Cloud Storage bucket for static assets
-- Cloud Armor security policy
+- VPC network (minimal configuration)
 - Monitoring dashboards and alerts
 - Service accounts with appropriate permissions
 
-**Expected time:** 10-15 minutes
+**Expected time:** 3-5 minutes
+
+**Cost:** $0/month (within free tier for POC usage)
 
 ### Deploy to Production
 
@@ -131,15 +132,18 @@ terraform apply
 ```
 
 This will create:
-- VPC network and subnets
-- Cloud SQL PostgreSQL instance (REGIONAL HA, larger tier)
+- Firestore database (Native mode)
 - Cloud Run services (backend and frontend)
-- Cloud Storage bucket for static assets with CDN
-- Cloud Armor security policy
+- Cloud Storage bucket for static assets
+- VPC network (minimal configuration)
 - Monitoring dashboards and alerts
 - Service accounts with appropriate permissions
 
-**Expected time:** 15-20 minutes
+**Expected time:** 3-5 minutes
+
+**Cost:** $0/month (within free tier for POC usage)
+
+**Note:** Production uses same architecture as staging. For POC scale (~200 users/day), both environments stay within free tier.
 
 ## Step 5: Configure Cloud Build
 
@@ -277,17 +281,17 @@ Error: Error waiting for Create Service Networking Connection
 
 **Solution:** Wait a few minutes and retry. Service networking can take time to propagate.
 
-### Cloud SQL Connection Issues
+### Firestore Connection Issues
 
-**Issue:** Backend cannot connect to database
+**Issue:** Backend cannot connect to Firestore
 ```
-Error: connect ETIMEDOUT
+Error: Permission denied
 ```
 
 **Solution:** 
-1. Verify VPC connector is created
-2. Check service account has `cloudsql.client` role
-3. Verify database is in RUNNABLE state
+1. Verify service account has `datastore.user` role
+2. Check Firestore database is created
+3. Verify FIRESTORE_PROJECT environment variable is set
 
 ### Cloud Build Fails
 
@@ -343,29 +347,35 @@ terraform apply -var-file=previous.tfvars
 
 ## Disaster Recovery
 
-### Failover to DR Region
+### Firestore Backup
 
 ```bash
-# Promote read replica to primary
-gcloud sql instances promote-replica weighin-db-staging-replica
+# Export Firestore data
+gcloud firestore export gs://weighin-backups-staging/$(date +%Y%m%d)
 
-# Update Cloud Run services to point to new database
-# (Update environment variables via Terraform or console)
-
-# Update DNS to point to DR region services
+# Schedule automated daily backups
+gcloud scheduler jobs create app-engine export-firestore \
+  --schedule="0 2 * * *" \
+  --uri="https://firestore.googleapis.com/v1/projects/$PROJECT_ID/databases/(default):exportDocuments" \
+  --http-method=POST \
+  --message-body='{"outputUriPrefix":"gs://weighin-backups-staging"}'
 ```
 
 ### Restore from Backup
 
 ```bash
-# List backups
-gcloud sql backups list --instance=weighin-db-staging
+# Import Firestore data
+gcloud firestore import gs://weighin-backups-staging/BACKUP_DATE
 
-# Restore from backup
-gcloud sql backups restore BACKUP_ID \
-  --backup-instance=weighin-db-staging \
-  --backup-instance=weighin-db-staging
+# Note: This will overwrite existing data
 ```
+
+### Multi-Region Replication
+
+Firestore automatically replicates data across multiple zones within a region. For true multi-region:
+- Upgrade to Firestore multi-region location (e.g., `nam5` for North America)
+- This is still within free tier
+- Provides automatic failover
 
 ## Cost Monitoring
 
@@ -383,15 +393,17 @@ open "https://console.cloud.google.com/billing/reports?project=$PROJECT_ID"
 ### Set Budget Alerts
 
 ```bash
-# Create budget alert
+# Create budget alert (set to $10 to catch any unexpected charges)
 gcloud billing budgets create \
   --billing-account=BILLING_ACCOUNT_ID \
   --display-name="Weigh-In Sprint Budget" \
-  --budget-amount=1000 \
+  --budget-amount=10 \
   --threshold-rule=percent=50 \
   --threshold-rule=percent=90 \
   --threshold-rule=percent=100
 ```
+
+**Note:** For POC usage (~200 users/day), you should stay at $0/month within free tier. Any charges indicate you've exceeded free tier limits.
 
 ## Next Steps
 

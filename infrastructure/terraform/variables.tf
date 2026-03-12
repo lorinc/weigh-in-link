@@ -18,18 +18,6 @@ variable "environment" {
   }
 }
 
-variable "db_tier" {
-  description = "Cloud SQL instance tier"
-  type        = string
-  default     = "db-custom-2-7680"
-}
-
-variable "db_availability_type" {
-  description = "Cloud SQL availability type"
-  type        = string
-  default     = "REGIONAL"
-}
-
 variable "backend_min_instances" {
   description = "Minimum number of Cloud Run backend instances"
   type        = number
@@ -93,22 +81,4 @@ variable "enable_cloud_armor" {
 variable "alert_email" {
   description = "Email address for alerts"
   type        = string
-}
-
-variable "backup_retention_days" {
-  description = "Number of days to retain database backups"
-  type        = number
-  default     = 30
-}
-
-variable "enable_point_in_time_recovery" {
-  description = "Enable point-in-time recovery for Cloud SQL"
-  type        = bool
-  default     = true
-}
-
-variable "dr_region" {
-  description = "Disaster recovery region"
-  type        = string
-  default     = "us-east1"
 }

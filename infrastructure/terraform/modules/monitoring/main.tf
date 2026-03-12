@@ -28,10 +28,6 @@ variable "frontend_service_name" {
   type        = string
 }
 
-variable "db_instance_name" {
-  description = "Name of Cloud SQL instance"
-  type        = string
-}
 
 resource "google_monitoring_notification_channel" "email" {
   display_name = "Email Notification - ${var.environment}"
@@ -113,15 +109,15 @@ resource "google_monitoring_dashboard" "main" {
           width  = 6
           height = 4
           widget = {
-            title = "Database CPU Utilization"
+            title = "Firestore Read Operations"
             xyChart = {
               dataSets = [{
                 timeSeriesQuery = {
                   timeSeriesFilter = {
-                    filter = "resource.type=\"cloudsql_database\" AND resource.labels.database_id=~\"${var.project_id}:${var.db_instance_name}\" AND metric.type=\"cloudsql.googleapis.com/database/cpu/utilization\""
+                    filter = "resource.type=\"firestore_instance\" AND metric.type=\"firestore.googleapis.com/document/read_count\""
                     aggregation = {
                       alignmentPeriod  = "60s"
-                      perSeriesAligner = "ALIGN_MEAN"
+                      perSeriesAligner = "ALIGN_RATE"
                     }
                   }
                 }
@@ -133,35 +129,15 @@ resource "google_monitoring_dashboard" "main" {
           width  = 6
           height = 4
           widget = {
-            title = "Database Memory Utilization"
+            title = "Firestore Write Operations"
             xyChart = {
               dataSets = [{
                 timeSeriesQuery = {
                   timeSeriesFilter = {
-                    filter = "resource.type=\"cloudsql_database\" AND resource.labels.database_id=~\"${var.project_id}:${var.db_instance_name}\" AND metric.type=\"cloudsql.googleapis.com/database/memory/utilization\""
+                    filter = "resource.type=\"firestore_instance\" AND metric.type=\"firestore.googleapis.com/document/write_count\""
                     aggregation = {
                       alignmentPeriod  = "60s"
-                      perSeriesAligner = "ALIGN_MEAN"
-                    }
-                  }
-                }
-              }]
-            }
-          }
-        },
-        {
-          width  = 6
-          height = 4
-          widget = {
-            title = "Database Connections"
-            xyChart = {
-              dataSets = [{
-                timeSeriesQuery = {
-                  timeSeriesFilter = {
-                    filter = "resource.type=\"cloudsql_database\" AND resource.labels.database_id=~\"${var.project_id}:${var.db_instance_name}\" AND metric.type=\"cloudsql.googleapis.com/database/postgresql/num_backends\""
-                    aggregation = {
-                      alignmentPeriod  = "60s"
-                      perSeriesAligner = "ALIGN_MEAN"
+                      perSeriesAligner = "ALIGN_RATE"
                     }
                   }
                 }
@@ -218,33 +194,6 @@ resource "google_monitoring_alert_policy" "high_latency" {
         alignment_period    = "60s"
         per_series_aligner  = "ALIGN_DELTA"
         cross_series_reducer = "REDUCE_PERCENTILE_95"
-      }
-    }
-  }
-  
-  notification_channels = [google_monitoring_notification_channel.email.id]
-  
-  alert_strategy {
-    auto_close = "1800s"
-  }
-}
-
-resource "google_monitoring_alert_policy" "high_db_cpu" {
-  display_name = "High Database CPU - ${var.environment}"
-  combiner     = "OR"
-  
-  conditions {
-    display_name = "Database CPU > 80%"
-    
-    condition_threshold {
-      filter          = "resource.type=\"cloudsql_database\" AND resource.labels.database_id=~\"${var.project_id}:${var.db_instance_name}\" AND metric.type=\"cloudsql.googleapis.com/database/cpu/utilization\""
-      duration        = "600s"
-      comparison      = "COMPARISON_GT"
-      threshold_value = 0.8
-      
-      aggregations {
-        alignment_period   = "60s"
-        per_series_aligner = "ALIGN_MEAN"
       }
     }
   }

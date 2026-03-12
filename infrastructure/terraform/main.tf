@@ -41,13 +41,6 @@ resource "google_service_account" "frontend" {
   description  = "Service account for frontend Cloud Run service"
 }
 
-# Grant backend service account access to Cloud SQL
-resource "google_project_iam_member" "backend_sql_client" {
-  project = var.project_id
-  role    = "roles/cloudsql.client"
-  member  = "serviceAccount:${google_service_account.backend.email}"
-}
-
 # Grant backend service account access to Secret Manager
 resource "google_project_iam_member" "backend_secret_accessor" {
   project = var.project_id
@@ -123,19 +116,15 @@ module "networking" {
   enable_cloud_armor = var.enable_cloud_armor
 }
 
-# Cloud SQL Module
-module "cloud_sql" {
-  source = "./modules/cloud-sql"
+# Firestore Database
+resource "google_firestore_database" "database" {
+  project     = var.project_id
+  name        = "(default)"
+  location_id = var.region
+  type        = "FIRESTORE_NATIVE"
   
-  project_id                     = var.project_id
-  region                         = var.region
-  environment                    = var.environment
-  db_tier                        = var.db_tier
-  db_availability_type           = var.db_availability_type
-  network_id                     = module.networking.network_id
-  backup_retention_days          = var.backup_retention_days
-  enable_point_in_time_recovery  = var.enable_point_in_time_recovery
-  dr_region                      = var.dr_region
+  concurrency_mode = "OPTIMISTIC"
+  app_engine_integration_mode = "DISABLED"
 }
 
 # Cloud Run Backend Module
@@ -153,21 +142,14 @@ module "cloud_run_backend" {
   memory             = var.backend_memory
   
   env_vars = {
-    NODE_ENV    = var.environment == "production" ? "production" : "staging"
-    DB_HOST     = module.cloud_sql.private_ip_address
-    DB_NAME     = "weighin"
-    DB_USER     = "weighin-app"
-    ENVIRONMENT = var.environment
+    NODE_ENV         = var.environment == "production" ? "production" : "staging"
+    FIRESTORE_PROJECT = var.project_id
+    ENVIRONMENT      = var.environment
   }
   
-  secrets = {
-    DB_PASSWORD = {
-      secret_name = module.cloud_sql.db_password_secret_id
-      version     = "latest"
-    }
-  }
+  secrets = {}
   
-  depends_on = [module.cloud_sql]
+  depends_on = [google_firestore_database.database]
 }
 
 # Cloud Run Frontend Module
@@ -205,7 +187,6 @@ module "monitoring" {
   alert_email             = var.alert_email
   backend_service_name    = module.cloud_run_backend.service_name
   frontend_service_name   = module.cloud_run_frontend.service_name
-  db_instance_name        = module.cloud_sql.instance_name
 }
 
 # CDN Backend Bucket (if CDN enabled)

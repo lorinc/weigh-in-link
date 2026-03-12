@@ -107,10 +107,33 @@ The Cloud Build pipeline automatically:
 - Log aggregation
 - Alert policies
 
-## Cost Estimate
+## Cost Estimate (POC with ~200 users/day)
 
-- **Staging:** ~$155/month
-- **Production:** ~$590/month
-- **Total:** ~$745/month
+### Free Tier Architecture
+- **Cloud Run (Backend + Frontend):** $0/month (within free tier)
+- **Firestore:** $0/month (within free tier)
+- **Cloud Storage:** $0/month (within free tier)
+- **Cloud Monitoring:** $0/month (basic metrics)
+- **Cloud Build:** $0/month (120 free build-minutes/day)
 
-See `docs/SPRINT_0_INFRASTRUCTURE.md` for detailed specifications.
+**Total: $0/month** 🎉
+
+### Free Tier Limits
+- **Cloud Run:** 2M requests/month, 360K GB-seconds/month
+- **Firestore:** 50K reads/day, 20K writes/day, 1GB storage
+- **Cloud Storage:** 5GB storage, 5K Class A operations/month
+- **Cloud Build:** 120 build-minutes/day
+
+**Your usage (200 users/day):**
+- ~6K requests/month (Cloud Run)
+- ~10K operations/day (Firestore)
+- ~100MB storage (Firestore)
+- ✅ Well within all free tier limits
+
+### If You Exceed Free Tier
+Once you grow beyond POC scale:
+- Cloud Run: ~$0.10 per 1M requests
+- Firestore: ~$0.18 per 100K reads
+- Costs scale gradually with usage
+
+See `docs/FIRESTORE_DATA_MODEL.md` for database architecture.
