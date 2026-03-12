@@ -6,6 +6,7 @@ Represents a weigh-in sprint with all configuration and metadata.
 
 from datetime import datetime
 from typing import Optional
+
 from pydantic import BaseModel, Field, field_validator
 
 

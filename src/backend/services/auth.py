@@ -6,12 +6,13 @@ Handles:
 - Session token generation and validation (JWT)
 """
 
+import os
 import secrets
+from datetime import datetime, timedelta
+from typing import Any, Dict
+
 import bcrypt
 import jwt
-from datetime import datetime, timedelta
-from typing import Optional, Dict, Any
-import os
 
 
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "dev-secret-key-change-in-production")

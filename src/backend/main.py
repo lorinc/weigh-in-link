@@ -1,10 +1,16 @@
+import os
+
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from google.cloud import firestore
 from pydantic import BaseModel, ValidationError
-import os
 
-from models.sprint import SprintCreate, SprintUpdate, SprintResponse, SprintCreateResponse
+from models.sprint import (
+    SprintCreate,
+    SprintCreateResponse,
+    SprintResponse,
+    SprintUpdate,
+)
 from services.auth import AuthService
 from services.sprint_service import SprintService
 
@@ -108,7 +114,11 @@ async def validate_session_token(request: SessionTokenValidateRequest):
 
 
 # Sprint CRUD endpoints
-@app.post("/api/v1/sprints", response_model=SprintCreateResponse, status_code=status.HTTP_201_CREATED)
+@app.post(
+    "/api/v1/sprints",
+    response_model=SprintCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_sprint(sprint_data: SprintCreate):
     """Create a new sprint."""
     try:
@@ -139,7 +149,7 @@ async def update_sprint(sprint_id: str, update_data: SprintUpdate):
     """Update a sprint (requires admin token)."""
     if not update_data.admin_token:
         raise HTTPException(status_code=401, detail="Admin token required")
-    
+
     try:
         sprint = sprint_service.update_sprint(sprint_id, update_data)
         if sprint is None:
