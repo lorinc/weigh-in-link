@@ -410,16 +410,18 @@ jobs:
 
   integration-tests:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_PASSWORD: test
     steps:
       - uses: actions/checkout@v3
+      - uses: google-github-actions/setup-gcloud@v1
+      - name: Start Firestore Emulator
+        run: |
+          gcloud emulators firestore start --host-port=localhost:8080 &
+          sleep 5
       - uses: actions/setup-node@v3
       - run: npm ci
       - run: npm run test:integration
+        env:
+          FIRESTORE_EMULATOR_HOST: localhost:8080
 
   e2e-tests:
     runs-on: ubuntu-latest
@@ -591,12 +593,13 @@ Each UAT folder should include:
 # Sprint 1 UAT - README
 
 ## Purpose
-Validate foundation infrastructure and database schema.
+Validate foundation infrastructure and Firestore database schema.
 
 ## Prerequisites
-- PostgreSQL 15+ running
-- Cloud SQL emulator (optional)
-- Node.js 18+
+- Python 3.11+
+- Google Cloud SDK (gcloud)
+- Firestore emulator
+- Node.js 18+ (for test runner)
 
 ## How to Run
 ```bash
@@ -604,14 +607,15 @@ Validate foundation infrastructure and database schema.
 ```
 
 ## Expected Results
-- All 28 tests pass
+- All 38 tests pass
 - Coverage ≥ 80%
-- Database schema matches specification
+- Firestore schema matches specification
 
 ## Artifacts
 - test-results.json
 - coverage-report.html
-- database-schema-dump.sql
+- firestore-schema-export.json
+- security-rules.txt
 ```
 
 ---

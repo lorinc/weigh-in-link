@@ -39,26 +39,17 @@ This document outlines the high-level architecture for deploying Weigh-In Sprint
                              ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │                        Cloud Run (Backend API)                   │
-│                      Node.js/Express or FastAPI                  │
+│                         Python FastAPI                           │
 │                      (Auto-scaling containers)                   │
 └───────┬──────────────┬─────────────┬──────────────┬─────────────┘
         │              │             │              │
         ▼              ▼             ▼              ▼
-   ┌────────┐   ┌──────────┐  ┌──────────┐   ┌──────────┐
-   │Cloud   │   │Cloud     │  │Vertex AI │   │Cloud     │
-   │SQL     │   │Firestore │  │(Gemini)  │   │Storage   │
-   │(Postgres)│ │(Sessions)│  │Duplicate │   │(Static   │
-   │Primary │   │Real-time │  │Detection │   │Assets)   │
-   │Database│   │Data      │  │          │   │          │
-   └────┬───┘   └──────────┘  └──────────┘   └──────────┘
-        │
-        ▼
-   ┌────────┐
-   │Cloud   │
-   │SQL     │
-   │(Standby)│
-   │DR Region│
-   └────────┘
+   ┌──────────┐  ┌──────────┐  ┌──────────┐   ┌──────────┐
+   │Cloud     │  │Vertex AI │  │Cloud     │   │Secret    │
+   │Firestore │  │(Gemini)  │  │Storage   │   │Manager   │
+   │(Primary  │  │Duplicate │  │(Static   │   │(Secrets) │
+   │Database) │  │Detection │  │Assets)   │   │          │
+   └──────────┘  └──────────┘  └──────────┘   └──────────┘
 
 ┌─────────────────────────────────────────────────────────────────┐
 │                    MONITORING & OPERATIONS                      │
@@ -103,7 +94,7 @@ This document outlines the high-level architecture for deploying Weigh-In Sprint
 **Service:** Cloud Run (Backend Container)
 
 **Technology Stack:**
-- Node.js with Express or Python with FastAPI
+- Python with FastAPI
 - RESTful API design
 - JWT for admin token validation
 - Session tokens for participants
@@ -122,46 +113,40 @@ This document outlines the high-level architecture for deploying Weigh-In Sprint
 
 ### 3.3 Primary Database
 
-**Service:** Cloud SQL for PostgreSQL
-
-**Configuration:**
-- PostgreSQL 15+
-- High availability (HA) configuration
-- Automated backups (daily, 7-day retention)
-- Point-in-time recovery enabled
-- Read replicas for reporting queries (optional)
-
-**Data:**
-- Sprints
-- Participants
-- Topics
-- Notes
-- Support allocations
-- Reports
-- Fingerprint logs
-
-**Disaster Recovery:**
-- Automated backups to separate region
-- Cross-region replica for DR (RPO: ~5 minutes, RTO: ~30 minutes)
-- Backup retention: 30 days
-
-### 3.4 Session Store
-
 **Service:** Cloud Firestore (Native Mode)
 
-**Purpose:**
-- Real-time participant sessions
-- Browser fingerprint cache
-- Rate limiting counters
-- Temporary verification codes
+**Configuration:**
+- Firestore Native mode (not Datastore mode)
+- Multi-region replication for high availability
+- Automatic scaling
+- Built-in backups and point-in-time recovery
+
+**Data:**
+- Sprints (collection)
+- Participants (subcollection per sprint)
+- Topics (subcollection per sprint)
+- Participant Notes (subcollection per topic)
+- Creator Notes (subcollection per topic)
+- Support Allocations (subcollection per topic)
+- Reports (subcollection per sprint)
+- Fingerprint Logs (subcollection per sprint)
 
 **Benefits:**
-- Low latency reads/writes
-- Real-time sync capabilities
-- Automatic scaling
-- No maintenance
+- **100% free tier** for POC usage (~200 users/day)
+- **Fully managed** - no database administration
+- **Real-time updates** - built-in real-time listeners
+- **Auto-scaling** - handles traffic spikes automatically
+- **Low latency** - optimized for document reads/writes
+- **Simple queries** - sufficient for application needs
 
-### 3.5 LLM Service (Duplicate Detection)
+**Disaster Recovery:**
+- Automatic multi-region replication
+- Built-in backups with point-in-time recovery
+- Export to Cloud Storage for long-term archival
+- RPO: Near-zero (continuous replication)
+- RTO: Minimal (automatic failover)
+
+### 3.4 LLM Service (Duplicate Detection)
 
 **Service:** Vertex AI (Gemini API)
 
@@ -200,7 +185,7 @@ def detect_duplicates(new_topic_text, existing_topics):
 - Only generate embeddings for new topics
 - Use Gemini Flash for cost efficiency
 
-### 3.6 Static Assets
+### 3.5 Static Assets
 
 **Service:** Cloud Storage + Cloud CDN
 
@@ -214,7 +199,7 @@ def detect_duplicates(new_topic_text, existing_topics):
 - Cache-Control headers for long-term caching
 - Versioned URLs for cache busting
 
-### 3.7 Background Jobs
+### 3.6 Background Jobs
 
 **Services:**
 - **Cloud Tasks:** Asynchronous job queue
@@ -341,22 +326,22 @@ def close_expired_sprints():
 
 **Input Validation:**
 - Server-side validation for all inputs
-- Parameterized queries (SQL injection prevention)
+- Firestore security rules for data access control
 - XSS protection via content security policy
 - CSRF tokens on all mutations
 
 ### 5.3 Data Security
 
 **Encryption:**
-- At rest: Cloud SQL automatic encryption
+- At rest: Firestore automatic encryption
 - In transit: TLS 1.3 for all connections
 - Sensitive fields: Additional application-level encryption for fingerprints
 
 **Access Control:**
 - Service accounts with least privilege
 - Cloud IAM for resource access
+- Firestore security rules for document-level access control
 - VPC Service Controls for data perimeter
-- Private IP for Cloud SQL (no public exposure)
 
 ## 6. Monitoring & Observability
 
@@ -366,8 +351,8 @@ def close_expired_sprints():
 - Request latency (p50, p95, p99)
 - Error rates (4xx, 5xx)
 - Cloud Run instance count
-- Database connections
-- Database CPU/memory usage
+- Firestore read/write operations
+- Firestore document count
 - API quota usage (Vertex AI)
 
 **Dashboards:**
@@ -381,7 +366,7 @@ def close_expired_sprints():
 **Log Aggregation:**
 - Application logs (structured JSON)
 - Access logs (Cloud Load Balancer)
-- Database query logs (slow queries)
+- Firestore operation logs
 - Security events (failed auth attempts)
 
 **Log Retention:**
@@ -393,9 +378,9 @@ def close_expired_sprints():
 **Critical Alerts:**
 - Error rate > 5% for 5 minutes
 - API latency p95 > 2 seconds
-- Database CPU > 80% for 10 minutes
+- Firestore quota exceeded
 - Cloud Run instance count at max
-- Backup failure
+- Backup export failure
 
 **Notification Channels:**
 - Email
@@ -430,11 +415,11 @@ def close_expired_sprints():
 
 ### 7.1 Backup Strategy
 
-**Database Backups:**
-- Automated daily backups (Cloud SQL)
-- Transaction logs for point-in-time recovery
-- Cross-region backup storage
-- Monthly backup testing
+**Firestore Backups:**
+- Automated daily exports to Cloud Storage
+- Point-in-time recovery (built-in, 7 days)
+- Cross-region export storage for disaster recovery
+- Monthly backup testing and restoration drills
 
 **Configuration Backups:**
 - Infrastructure as Code (Terraform)
@@ -443,41 +428,47 @@ def close_expired_sprints():
 
 ### 7.2 Recovery Objectives
 
-**RPO (Recovery Point Objective):** 5 minutes
-- Continuous replication to standby region
-- Transaction log shipping
+**RPO (Recovery Point Objective):** Near-zero
+- Firestore automatic multi-region replication
+- Continuous synchronization across regions
 
-**RTO (Recovery Time Objective):** 30 minutes
-- Automated failover scripts
-- Pre-configured standby environment
-- Runbook for manual intervention
+**RTO (Recovery Time Objective):** Minimal (< 5 minutes)
+- Automatic failover built into Firestore
+- No manual intervention required for regional failures
+- Cloud Run auto-deploys to healthy regions
 
 ### 7.3 Failover Procedure
 
-**Pseudocode:**
+**Automatic Failover:**
+Firestore handles regional failover automatically:
+1. Firestore detects region failure
+2. Traffic automatically routes to healthy region
+3. No data loss due to multi-region replication
+4. Cloud Run instances continue serving from any region
+
+**Manual Recovery (if needed):**
 ```bash
-# Automated failover script
-1. Detect primary region failure (health check)
-2. Promote standby Cloud SQL replica to primary
-3. Update Cloud Run services to point to new database
-4. Update DNS/Load Balancer to new region
-5. Verify application health
-6. Send notifications to ops team
+# Restore from backup export
+1. Identify backup timestamp in Cloud Storage
+2. Run: gcloud firestore import gs://backup-bucket/[TIMESTAMP]
+3. Verify data integrity
+4. Update application if needed
+5. Send notifications to ops team
 ```
 
 **Multi-Region Setup:**
-- Primary region: us-central1
-- DR region: us-east1
-- Cloud SQL cross-region replica
-- Cloud Run services deployed to both regions (standby in DR)
-- Global Load Balancer for automatic failover
+- Primary region: europe-west1 (current)
+- Firestore: Multi-region automatic replication
+- Cloud Run: Deployed to europe-west1
+- Load Balancer: Can route to multiple regions if needed
 
 ### 7.4 Backup Testing
 
 **Monthly DR Drill:**
-- Restore backup to test environment
-- Verify data integrity
-- Test application functionality
+- Export Firestore data to Cloud Storage
+- Restore to test Firestore instance
+- Verify data integrity and completeness
+- Test application functionality against restored data
 - Document recovery time
 - Update runbooks
 
@@ -536,22 +527,24 @@ steps:
 |---------|-------|-----------|
 | Cloud Run (Frontend) | ~10M requests | $50 |
 | Cloud Run (Backend) | ~20M requests | $100 |
-| Cloud SQL | db-n1-standard-2 HA | $350 |
 | Firestore | 100M reads, 50M writes | $150 |
 | Vertex AI (Gemini Flash) | 1M API calls | $100 |
 | Cloud Storage + CDN | 1TB transfer | $80 |
 | Cloud Monitoring | Standard metrics | $50 |
-| **Total** | | **~$880/month** |
+| **Total** | | **~$530/month** |
+
+**Note:** For POC with ~200 users/day, costs will be **$0/month** (within free tier).
 
 ### 9.2 Cost Optimization Strategies
 
 - Use Cloud Run min instances = 0 for non-critical services
-- Cache LLM embeddings aggressively
+- Cache LLM embeddings in Firestore to reduce API calls
 - Use Cloud CDN for static assets
 - Implement request deduplication
 - Use Gemini Flash instead of Pro where possible
-- Archive old sprints to cold storage (Cloud Storage)
-- Use committed use discounts for Cloud SQL
+- Archive old sprints to Cloud Storage (cheaper than Firestore)
+- Leverage Firestore free tier for POC (50K reads/day, 20K writes/day)
+- Export old data to BigQuery for analytics instead of querying Firestore
 
 ## 10. Scalability Considerations
 
@@ -566,12 +559,13 @@ steps:
 ### 10.2 Scaling Beyond
 
 **If growth exceeds limits:**
-- Add Cloud SQL read replicas
-- Implement caching layer (Cloud Memorystore)
-- Shard database by sprint_id
-- Use Cloud Spanner for global distribution
+- Implement caching layer (Cloud Memorystore for Redis)
+- Use Firestore collection groups for efficient queries
+- Archive inactive sprints to Cloud Storage
+- Consider Cloud Spanner for global distribution (if needed)
 - Implement rate limiting per tenant
 - Add Cloud CDN for API responses
+- Use Firestore composite indexes for complex queries
 
 ## 11. Multi-Tenancy Model
 
@@ -615,15 +609,15 @@ steps:
 
 ### Phase 1: MVP (Weeks 1-4)
 - Cloud Run frontend + backend
-- Cloud SQL database
+- Firestore database (primary data store)
 - Basic authentication
 - Core features (sprints, topics, supports)
 
 ### Phase 2: Enhanced Features (Weeks 5-8)
 - Vertex AI duplicate detection
-- Cloud Firestore sessions
 - Background jobs (Cloud Tasks)
 - Email verification
+- Advanced Firestore queries and indexes
 
 ### Phase 3: Production Hardening (Weeks 9-12)
 - Cloud Armor WAF

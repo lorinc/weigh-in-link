@@ -42,49 +42,56 @@ weighin.link/
 
 ## Sprint 1: Foundation & Database
 **Duration:** 2 weeks  
-**Goal:** Establish infrastructure, database schema, and API foundation
+**Goal:** Establish database schema and API foundation
+
+**Note:** Infrastructure setup (GCP, Cloud Run, Firestore, CI/CD) was completed in Sprint 0.
 
 ### Deliverables
-1. GCP project setup (Cloud Run, Cloud SQL, Firestore)
-2. Database schema implementation (PostgreSQL)
-3. API scaffolding (Express/FastAPI)
-4. Authentication middleware (admin tokens, session tokens)
-5. Basic health check endpoints
+1. Firestore schema implementation (collections and subcollections)
+2. API scaffolding (Python FastAPI)
+3. Authentication middleware (admin tokens, session tokens)
+4. Basic CRUD endpoints for sprints
+5. Health check endpoints (already deployed)
 
 ### UAT Criteria
-- [ ] Database migrations run successfully
-- [ ] All tables created with correct schema
-- [ ] Foreign key constraints validated
-- [ ] API health endpoint returns 200
+- [x] Firestore database configured (completed in Sprint 0)
+- [x] API health endpoint returns 200 (completed in Sprint 0)
+- [ ] Firestore collections and subcollections created with correct schema
+- [ ] Firestore security rules implemented
+- [ ] Composite indexes configured
 - [ ] Admin token generation and validation works
 - [ ] Session token generation and validation works
+- [ ] Sprint CRUD endpoints functional
 
 ### UAT Execution
 **Location:** `tests/uat/sprint-1/`
 
 **Test Files:**
-- `database-schema.test.js` - Validates all tables, columns, indexes
+- `firestore-schema.test.js` - Validates Firestore collections, subcollections, and document structure
 - `api-health.test.js` - Tests API availability and basic responses
 - `auth-tokens.test.js` - Tests token generation and validation
+- `sprint-crud.test.js` - Tests sprint creation, retrieval, update endpoints
 
 **How to Run:**
 ```bash
 cd tests/uat/sprint-1
-npm test -- --verbose --coverage
+./run-all.sh
 ```
 
 **Expected Output:**
 ```
-✓ Database schema validation (15 tests)
-  ✓ Sprint table exists with correct columns
-  ✓ Participant table has foreign key to Sprint
-  ✓ Topic table has correct constraints
-  ✓ Support allocation has unique constraint
+✓ Firestore schema validation (15 tests)
+  ✓ Sprint collection exists with correct structure
+  ✓ Participants subcollection has required fields
+  ✓ Topics subcollection has correct constraints
+  ✓ Support allocations subcollection structure validated
+  ✓ Reports subcollection structure validated
+  ✓ Fingerprint logs subcollection structure validated
   ...
 
 ✓ API health checks (5 tests)
   ✓ GET /health returns 200
-  ✓ GET /api/v1/status returns system info
+  ✓ GET /health returns correct format
   ...
 
 ✓ Authentication (8 tests)
@@ -93,15 +100,23 @@ npm test -- --verbose --coverage
   ✓ Session token includes participant ID
   ...
 
-Test Suites: 3 passed, 3 total
-Tests:       28 passed, 28 total
-Time:        4.231s
+✓ Sprint CRUD operations (10 tests)
+  ✓ Can create sprint with valid data
+  ✓ Sprint document stored in Firestore
+  ✓ Can retrieve sprint by ID
+  ✓ Admin token required for updates
+  ...
+
+Test Suites: 4 passed, 4 total
+Tests:       38 passed, 38 total
+Time:        5.142s
 ```
 
 **Artifacts:**
 - `test-results.json` - Machine-readable results
 - `coverage-report.html` - Code coverage report
-- `database-schema-dump.sql` - Actual schema for review
+- `firestore-schema-export.json` - Actual Firestore schema for review
+- `security-rules.txt` - Firestore security rules configuration
 
 ---
 

@@ -2,57 +2,72 @@
 
 ## Purpose
 
-Validate that the foundation infrastructure and database schema are correctly implemented and meet all acceptance criteria.
+Validate that the Firestore database schema and API foundation are correctly implemented and meet all acceptance criteria.
+
+**Note:** Infrastructure setup (GCP, Cloud Run, Firestore, CI/CD) was completed in Sprint 0.
 
 ## Acceptance Criteria
 
-- [ ] Database migrations run successfully
-- [ ] All tables created with correct schema
-- [ ] Foreign key constraints validated
-- [ ] API health endpoint returns 200
+- [x] Firestore database configured (completed in Sprint 0)
+- [x] API health endpoint returns 200 (completed in Sprint 0)
+- [ ] Firestore collections and subcollections created with correct schema
+- [ ] Firestore security rules implemented
+- [ ] Composite indexes configured
 - [ ] Admin token generation and validation works
 - [ ] Session token generation and validation works
+- [ ] Sprint CRUD endpoints functional
 
 ## Prerequisites
 
 ### Environment
-- PostgreSQL 15+ running locally or via Cloud SQL emulator
-- Node.js 18+
+- Python 3.11+
+- Google Cloud SDK (gcloud)
+- Firestore emulator (for local testing)
+- Node.js 18+ (for test runner)
 - npm or yarn installed
 
 ### Environment Variables
 Create `.env.test` file:
 ```bash
-DATABASE_URL=postgresql://test:test@localhost:5432/weighin_test
-NODE_ENV=test
-API_PORT=3001
+FIRESTORE_EMULATOR_HOST=localhost:8080
+GCP_PROJECT_ID=weigh-in-link
+ENVIRONMENT=test
+API_PORT=8080
 ```
 
 ### Setup
 ```bash
-# Install dependencies
+# Start Firestore emulator
+gcloud emulators firestore start --host-port=localhost:8080 &
+
+# Install test dependencies
 npm install
 
-# Run database migrations
-npm run db:migrate:test
+# Install Python backend dependencies
+cd ../../../src/backend
+pip install -r requirements-dev.txt
+cd -
 
-# Seed test data (optional)
-npm run db:seed:test
+# Start backend API (in test mode)
+cd ../../../src/backend
+uvicorn main:app --port 8080 --reload &
+cd -
 ```
 
 ## Test Files
 
-### 1. database-schema.test.js
-**Purpose:** Validates database schema matches specification  
+### 1. firestore-schema.test.js
+**Purpose:** Validates Firestore schema matches specification  
 **Tests:** 15  
 **Duration:** ~2s
 
 Validates:
-- All tables exist
-- Column types and constraints
-- Foreign key relationships
-- Indexes
-- Default values
+- All collections exist
+- Subcollection structure
+- Document field types
+- Required fields
+- Composite indexes
+- Security rules
 
 ### 2. api-health.test.js
 **Purpose:** Tests API availability and basic responses  
@@ -72,11 +87,23 @@ Validates:
 
 Validates:
 - Admin token generation (256-bit entropy)
-- Admin token hashing
+- Admin token hashing (bcrypt)
 - Admin token validation
-- Session token generation
+- Session token generation (JWT)
 - Session token validation
 - Token expiration
+
+### 4. sprint-crud.test.js
+**Purpose:** Tests sprint CRUD operations  
+**Tests:** 10  
+**Duration:** ~2s
+
+Validates:
+- Sprint creation via API
+- Sprint document stored in Firestore
+- Sprint retrieval by ID
+- Sprint update with admin token
+- Sprint deletion/archival
 
 ## How to Run
 
@@ -94,14 +121,17 @@ This will:
 
 ### Run Individual Test Suites
 ```bash
-# Database schema tests
-npm test -- database-schema.test.js --verbose
+# Firestore schema tests
+npm test -- firestore-schema.test.js --verbose
 
 # API health tests
 npm test -- api-health.test.js --verbose
 
 # Auth token tests
 npm test -- auth-tokens.test.js --verbose
+
+# Sprint CRUD tests
+npm test -- sprint-crud.test.js --verbose
 ```
 
 ### Run with Coverage
@@ -121,32 +151,31 @@ npm test -- --watch
 Sprint 1 UAT - Foundation & Database
 ====================================
 
-Running database migrations...
-✓ Migrations completed successfully
+Starting Firestore emulator...
+✓ Firestore emulator running on localhost:8080
+
+Starting backend API...
+✓ Backend API running on localhost:8080
 
 Running test suites...
 
- PASS  ./database-schema.test.js
-  Database Schema Validation
-    Sprint Table
-      ✓ table exists (45ms)
-      ✓ has id column (UUID, primary key) (12ms)
-      ✓ has title column (VARCHAR(100), NOT NULL) (8ms)
-      ✓ has welcome_message column (VARCHAR(500), NOT NULL) (7ms)
-      ✓ has starts_at column (TIMESTAMP, NOT NULL) (6ms)
-      ✓ has ends_at column (TIMESTAMP, NOT NULL) (6ms)
-      ✓ has support_budget column (INTEGER, DEFAULT 5) (7ms)
-      ✓ has admin_token_hash column (VARCHAR(255), NOT NULL) (6ms)
-    Participant Table
-      ✓ table exists (8ms)
-      ✓ has foreign key to Sprint (10ms)
-      ✓ has unique constraint on (sprint_id, fingerprint_hash) (9ms)
-    Topic Table
-      ✓ table exists (7ms)
-      ✓ has check constraint on body length (200-500) (11ms)
-    Support Allocation Table
-      ✓ table exists (6ms)
-      ✓ has unique constraint on (participant_id, topic_id) (8ms)
+ PASS  ./firestore-schema.test.js
+  Firestore Schema Validation
+    Sprint Collection
+      ✓ collection exists (45ms)
+      ✓ has required fields: title, welcome_message, starts_at, ends_at (12ms)
+      ✓ support_budget defaults to 5 (8ms)
+      ✓ admin_token_hash is hashed (7ms)
+    Participants Subcollection
+      ✓ subcollection exists under sprint (8ms)
+      ✓ has required fields: name, pseudonym, fingerprint_hash (10ms)
+      ✓ pseudonym is unique within sprint (9ms)
+    Topics Subcollection
+      ✓ subcollection exists under sprint (7ms)
+      ✓ body field length validated (200-500 chars) (11ms)
+    Support Allocations Subcollection
+      ✓ subcollection exists under topic (6ms)
+      ✓ support_count is 1-2 (8ms)
 
  PASS  ./api-health.test.js
   API Health Checks
@@ -169,21 +198,22 @@ Running test suites...
       ✓ validates correct session token (28ms)
       ✓ rejects tampered session token (31ms)
 
-Test Suites: 3 passed, 3 total
-Tests:       28 passed, 28 total
+Test Suites: 4 passed, 4 total
+Tests:       38 passed, 38 total
 Snapshots:   0 total
-Time:        4.231s
+Time:        5.142s
 
 Coverage:
-  Statements   : 87.5% ( 210/240 )
-  Branches     : 82.3% ( 51/62 )
-  Functions    : 91.2% ( 31/34 )
-  Lines        : 86.8% ( 198/228 )
+  Statements   : 89.2% ( 245/275 )
+  Branches     : 84.1% ( 58/69 )
+  Functions    : 92.5% ( 37/40 )
+  Lines        : 88.3% ( 221/250 )
 
 Generating artifacts...
 ✓ test-results.json created
 ✓ coverage-report.html created
-✓ database-schema-dump.sql created
+✓ firestore-schema-export.json created
+✓ security-rules.txt created
 
 All tests passed! ✓
 ```
@@ -219,7 +249,7 @@ Machine-readable test results in JSON format.
   },
   "suites": [
     {
-      "name": "database-schema.test.js",
+      "name": "firestore-schema.test.js",
       "tests": 15,
       "passed": 15,
       "failed": 0,
@@ -238,6 +268,13 @@ Machine-readable test results in JSON format.
       "passed": 8,
       "failed": 0,
       "duration_ms": 1739
+    },
+    {
+      "name": "sprint-crud.test.js",
+      "tests": 10,
+      "passed": 10,
+      "failed": 0,
+      "duration_ms": 1850
     }
   ]
 }
@@ -252,29 +289,49 @@ Interactive HTML coverage report showing:
 
 Open with: `open artifacts/coverage-report.html`
 
-### 3. database-schema-dump.sql
-Complete database schema for review:
-```sql
--- Sprint 1 Database Schema Dump
--- Generated: 2026-03-12 14:00:00
+### 3. firestore-schema-export.json
+Complete Firestore schema for review:
+```json
+{
+  "collections": [
+    {
+      "name": "sprints",
+      "fields": {
+        "title": "string (max 100)",
+        "welcome_message": "string (max 500)",
+        "starts_at": "timestamp",
+        "ends_at": "timestamp",
+        "support_budget": "number (1-10, default 5)",
+        "email_verification_required": "boolean (default false)",
+        "admin_token_hash": "string",
+        "is_archived": "boolean (default false)",
+        "created_at": "timestamp",
+        "updated_at": "timestamp"
+      },
+      "subcollections": [
+        "participants",
+        "topics",
+        "reports",
+        "fingerprint_logs"
+      ]
+    }
+  ]
+}
+```
 
-CREATE TABLE sprints (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    title VARCHAR(100) NOT NULL,
-    welcome_message VARCHAR(500) NOT NULL,
-    starts_at TIMESTAMP NOT NULL,
-    ends_at TIMESTAMP NOT NULL,
-    support_budget INTEGER NOT NULL DEFAULT 5,
-    email_verification_required BOOLEAN NOT NULL DEFAULT false,
-    admin_token_hash VARCHAR(255) NOT NULL,
-    is_archived BOOLEAN NOT NULL DEFAULT false,
-    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
-    CONSTRAINT valid_dates CHECK (ends_at > starts_at),
-    CONSTRAINT valid_budget CHECK (support_budget >= 1 AND support_budget <= 10)
-);
-
--- ... (complete schema)
+### 4. security-rules.txt
+Firestore security rules configuration:
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /sprints/{sprintId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+      // ... (complete rules)
+    }
+  }
+}
 ```
 
 ### 4. test-log.txt
@@ -304,36 +361,36 @@ UAT passes if:
 
 ## Troubleshooting
 
-### Database Connection Failed
+### Firestore Emulator Not Running
 ```
-Error: connect ECONNREFUSED 127.0.0.1:5432
-```
-
-**Solution:**
-1. Ensure PostgreSQL is running: `pg_ctl status`
-2. Check connection string in `.env.test`
-3. Verify database exists: `createdb weighin_test`
-
-### Migration Errors
-```
-Error: relation "sprints" already exists
+Error: connect ECONNREFUSED 127.0.0.1:8080
 ```
 
 **Solution:**
-1. Drop test database: `dropdb weighin_test`
-2. Recreate: `createdb weighin_test`
-3. Run migrations again: `npm run db:migrate:test`
+1. Start Firestore emulator: `gcloud emulators firestore start --host-port=localhost:8080`
+2. Check emulator status: `ps aux | grep firestore`
+3. Verify FIRESTORE_EMULATOR_HOST env var is set
+
+### Backend API Not Responding
+```
+Error: API health check failed
+```
+
+**Solution:**
+1. Check backend is running: `ps aux | grep uvicorn`
+2. Start backend: `cd src/backend && uvicorn main:app --port 8080 --reload`
+3. Verify API_PORT in `.env.test` matches backend port
 
 ### Test Failures
 ```
-Expected table "sprints" to exist
+Expected collection "sprints" to exist
 ```
 
 **Solution:**
-1. Check migration files in `src/backend/migrations/`
-2. Verify migration order
-3. Check for SQL syntax errors
-4. Review migration logs
+1. Verify Firestore emulator is running
+2. Check Firestore schema in `docs/specs/FIRESTORE_DATA_MODEL.md`
+3. Ensure backend creates collections on first write
+4. Review test setup and teardown
 
 ### Coverage Below Threshold
 ```
@@ -370,10 +427,12 @@ Coverage: 75% (below minimum 80%)
 
 After Sprint 1 UAT passes:
 1. Archive artifacts to `artifacts/YYYY-MM-DD-HHMMSS/`
-2. Tag repository: `git tag sprint-1-uat-passed`
-3. Update project board
-4. Begin Sprint 2 development
-5. Schedule Sprint 2 UAT session
+2. Deploy Firestore security rules to staging
+3. Deploy composite indexes to staging
+4. Tag repository: `git tag sprint-1-uat-passed`
+5. Update project board
+6. Begin Sprint 2 development
+7. Schedule Sprint 2 UAT session
 
 ## Contact
 
