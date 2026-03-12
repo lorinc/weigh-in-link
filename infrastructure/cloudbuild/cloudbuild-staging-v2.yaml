@@ -1,0 +1,253 @@
+# Improved staging deployment with validation and rollback capabilities
+# Addresses lessons learned: proper variable escaping, health checks, and error handling
+
+steps:
+  # Step 1: Run main build pipeline
+  - name: 'gcr.io/cloud-builders/gcloud'
+    id: 'run-main-build'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "=== Triggering main build pipeline ==="
+        gcloud builds submit \
+          --config=infrastructure/cloudbuild/cloudbuild-v2.yaml \
+          --substitutions=_ENVIRONMENT=staging,_SNYK_TOKEN=$_SNYK_TOKEN \
+          --async \
+          --format='value(id)' > /workspace/build_id.txt
+        
+        BUILD_ID=$$(cat /workspace/build_id.txt)
+        echo "Build ID: $$BUILD_ID"
+        
+        # Wait for build to complete
+        echo "Waiting for build to complete..."
+        gcloud builds log --stream $$BUILD_ID || {
+          echo "ERROR: Build failed"
+          exit 1
+        }
+
+  # Step 2: Get current revision for rollback capability
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'save-current-revision'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        SERVICE_NAME="weighin-backend-staging"
+        
+        # Check if service exists
+        if gcloud run services describe $$SERVICE_NAME \
+            --region=europe-west1 \
+            --platform=managed &>/dev/null; then
+          
+          CURRENT_REVISION=$$(gcloud run services describe $$SERVICE_NAME \
+            --region=europe-west1 \
+            --platform=managed \
+            --format='value(status.latestReadyRevisionName)')
+          
+          echo "Current revision: $$CURRENT_REVISION"
+          echo "$$CURRENT_REVISION" > /workspace/previous_revision.txt
+        else
+          echo "Service does not exist yet (first deployment)"
+          echo "" > /workspace/previous_revision.txt
+        fi
+    waitFor: ['run-main-build']
+
+  # Step 3: Deploy backend to staging
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'deploy-backend-staging'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "=== Deploying to Cloud Run (staging) ==="
+        
+        gcloud run deploy weighin-backend-staging \
+          --image=gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA \
+          --region=europe-west1 \
+          --platform=managed \
+          --allow-unauthenticated \
+          --min-instances=0 \
+          --max-instances=50 \
+          --cpu=1 \
+          --memory=512Mi \
+          --timeout=300 \
+          --set-env-vars=ENVIRONMENT=staging,GCP_PROJECT_ID=$PROJECT_ID \
+          --quiet
+        
+        NEW_REVISION=$$(gcloud run services describe weighin-backend-staging \
+          --region=europe-west1 \
+          --platform=managed \
+          --format='value(status.latestReadyRevisionName)')
+        
+        echo "Deployed revision: $$NEW_REVISION"
+        echo "$$NEW_REVISION" > /workspace/new_revision.txt
+    waitFor: ['save-current-revision']
+
+  # Step 4: Health check with retries
+  - name: 'gcr.io/cloud-builders/curl'
+    id: 'health-check'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "=== Running health checks ==="
+        
+        # Get service URL (using $$ for shell variable in Cloud Build)
+        BACKEND_URL=$$(gcloud run services describe weighin-backend-staging \
+          --platform=managed \
+          --region=europe-west1 \
+          --format='value(status.url)')
+        
+        echo "Service URL: $$BACKEND_URL"
+        
+        # Health check with retries
+        MAX_RETRIES=5
+        RETRY_COUNT=0
+        HEALTH_OK=false
+        
+        echo "Waiting for service to be ready..."
+        sleep 10
+        
+        while [ $$RETRY_COUNT -lt $$MAX_RETRIES ]; do
+          echo "Health check attempt $$((RETRY_COUNT + 1))/$$MAX_RETRIES..."
+          
+          if curl -f -s "$$BACKEND_URL/health" | grep -q "ok"; then
+            echo "✓ Health check passed"
+            HEALTH_OK=true
+            break
+          fi
+          
+          RETRY_COUNT=$$((RETRY_COUNT + 1))
+          if [ $$RETRY_COUNT -lt $$MAX_RETRIES ]; then
+            echo "Health check failed, retrying in 5 seconds..."
+            sleep 5
+          fi
+        done
+        
+        if [ "$$HEALTH_OK" = "false" ]; then
+          echo "ERROR: Health check failed after $$MAX_RETRIES attempts"
+          exit 1
+        fi
+    waitFor: ['deploy-backend-staging']
+
+  # Step 5: Smoke tests
+  - name: 'gcr.io/cloud-builders/curl'
+    id: 'smoke-tests'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "=== Running smoke tests ==="
+        
+        BACKEND_URL=$$(gcloud run services describe weighin-backend-staging \
+          --platform=managed \
+          --region=europe-west1 \
+          --format='value(status.url)')
+        
+        # Test 1: Health endpoint
+        echo "Test 1: Health endpoint"
+        HEALTH_RESPONSE=$$(curl -s "$$BACKEND_URL/health")
+        if echo "$$HEALTH_RESPONSE" | grep -q "ok"; then
+          echo "✓ Health endpoint OK"
+        else
+          echo "✗ Health endpoint failed"
+          exit 1
+        fi
+        
+        # Test 2: API endpoint accessibility
+        echo "Test 2: API endpoint"
+        if curl -f -s "$$BACKEND_URL/api/v1/weigh-ins" >/dev/null 2>&1; then
+          echo "✓ API endpoint accessible"
+        else
+          echo "⚠ API endpoint check failed (may require authentication)"
+        fi
+        
+        # Test 3: Response time check
+        echo "Test 3: Response time"
+        START_TIME=$$(date +%s%N)
+        curl -s "$$BACKEND_URL/health" > /dev/null
+        END_TIME=$$(date +%s%N)
+        RESPONSE_TIME=$$(( (END_TIME - START_TIME) / 1000000 ))
+        echo "Response time: $${RESPONSE_TIME}ms"
+        
+        if [ $$RESPONSE_TIME -lt 2000 ]; then
+          echo "✓ Response time acceptable"
+        else
+          echo "⚠ Response time high: $${RESPONSE_TIME}ms"
+        fi
+        
+        echo "=== Smoke tests completed ==="
+    waitFor: ['health-check']
+
+  # Step 6: Deployment summary
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'deployment-summary'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "========================================="
+        echo "Deployment Summary - Staging"
+        echo "========================================="
+        
+        BACKEND_URL=$$(gcloud run services describe weighin-backend-staging \
+          --platform=managed \
+          --region=europe-west1 \
+          --format='value(status.url)')
+        
+        NEW_REVISION=$$(cat /workspace/new_revision.txt)
+        PREVIOUS_REVISION=$$(cat /workspace/previous_revision.txt || echo "none")
+        
+        echo "Environment: staging"
+        echo "Service URL: $$BACKEND_URL"
+        echo "New Revision: $$NEW_REVISION"
+        echo "Previous Revision: $$PREVIOUS_REVISION"
+        echo "Image: gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA"
+        echo "Build ID: $BUILD_ID"
+        echo ""
+        echo "Next steps:"
+        echo "1. Run UAT tests: cd tests/uat && ./run-uat.sh sprint-1"
+        echo "2. Monitor logs: gcloud run services logs read weighin-backend-staging --region=europe-west1"
+        echo "3. Rollback if needed: gcloud run services update-traffic weighin-backend-staging --to-revisions=$$PREVIOUS_REVISION=100 --region=europe-west1"
+        echo "========================================="
+    waitFor: ['smoke-tests']
+
+# Rollback on failure
+onFailure:
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "=== Deployment failed, attempting rollback ==="
+        
+        PREVIOUS_REVISION=$$(cat /workspace/previous_revision.txt 2>/dev/null || echo "")
+        
+        if [ -n "$$PREVIOUS_REVISION" ]; then
+          echo "Rolling back to revision: $$PREVIOUS_REVISION"
+          gcloud run services update-traffic weighin-backend-staging \
+            --region=europe-west1 \
+            --to-revisions="$$PREVIOUS_REVISION=100" \
+            --quiet
+          echo "✓ Rollback completed"
+        else
+          echo "No previous revision to rollback to"
+        fi
+
+timeout: 1800s
+
+options:
+  machineType: 'N1_HIGHCPU_8'
+  logging: CLOUD_LOGGING_ONLY
+  substitutionOption: 'ALLOW_LOOSE'
+
+substitutions:
+  _SNYK_TOKEN: ''

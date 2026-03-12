@@ -1,0 +1,136 @@
+name: Deploy to Staging
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      skip_tests:
+        description: 'Skip tests (not recommended)'
+        required: false
+        type: boolean
+        default: false
+
+env:
+  GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  GCP_REGION: europe-west1
+
+jobs:
+  preflight-check:
+    name: Pre-flight Validation
+    runs-on: ubuntu-latest
+    outputs:
+      should_deploy: ${{ steps.check.outputs.should_deploy }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Run pre-flight checks
+        id: check
+        run: |
+          chmod +x infrastructure/scripts/preflight-check.sh
+          if infrastructure/scripts/preflight-check.sh staging; then
+            echo "should_deploy=true" >> $GITHUB_OUTPUT
+          else
+            echo "should_deploy=false" >> $GITHUB_OUTPUT
+            exit 1
+          fi
+
+  deploy:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    needs: preflight-check
+    if: needs.preflight-check.outputs.should_deploy == 'true'
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for GCR
+        run: |
+          gcloud auth configure-docker
+
+      - name: Trigger Cloud Build
+        id: build
+        run: |
+          BUILD_ID=$(gcloud builds submit \
+            --config=infrastructure/cloudbuild/cloudbuild-staging-v2.yaml \
+            --substitutions=COMMIT_SHA=${{ github.sha }},_SNYK_TOKEN=${{ secrets.SNYK_TOKEN }} \
+            --async \
+            --format='value(id)')
+          
+          echo "build_id=$BUILD_ID" >> $GITHUB_OUTPUT
+          echo "Build ID: $BUILD_ID"
+
+      - name: Wait for build completion
+        run: |
+          BUILD_ID=${{ steps.build.outputs.build_id }}
+          echo "Waiting for build $BUILD_ID to complete..."
+          
+          gcloud builds log --stream $BUILD_ID || {
+            echo "Build failed"
+            exit 1
+          }
+
+      - name: Get deployment URL
+        id: url
+        run: |
+          SERVICE_URL=$(gcloud run services describe weighin-backend-staging \
+            --region=${{ env.GCP_REGION }} \
+            --platform=managed \
+            --format='value(status.url)')
+          
+          echo "service_url=$SERVICE_URL" >> $GITHUB_OUTPUT
+          echo "Service URL: $SERVICE_URL"
+
+      - name: Create deployment summary
+        run: |
+          echo "## Deployment Summary - Staging" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Deployment successful!" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Environment:** staging" >> $GITHUB_STEP_SUMMARY
+          echo "- **Service URL:** ${{ steps.url.outputs.service_url }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit:** ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Build ID:** ${{ steps.build.outputs.build_id }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Next Steps" >> $GITHUB_STEP_SUMMARY
+          echo "1. Run UAT tests" >> $GITHUB_STEP_SUMMARY
+          echo "2. Verify functionality" >> $GITHUB_STEP_SUMMARY
+          echo "3. Deploy to production when ready" >> $GITHUB_STEP_SUMMARY
+
+  notify-failure:
+    name: Notify on Failure
+    runs-on: ubuntu-latest
+    needs: [preflight-check, deploy]
+    if: failure()
+    
+    steps:
+      - name: Create failure summary
+        run: |
+          echo "## ❌ Deployment Failed - Staging" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "The staging deployment failed. Check the logs above for details." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Common issues:" >> $GITHUB_STEP_SUMMARY
+          echo "- Pre-flight checks failed (missing APIs, permissions, etc.)" >> $GITHUB_STEP_SUMMARY
+          echo "- Build failed (tests, linting, security scan)" >> $GITHUB_STEP_SUMMARY
+          echo "- Health checks failed after deployment" >> $GITHUB_STEP_SUMMARY

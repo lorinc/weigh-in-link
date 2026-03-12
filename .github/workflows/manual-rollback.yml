@@ -1,0 +1,125 @@
+name: Manual Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to rollback'
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      revision:
+        description: 'Revision name to rollback to (leave empty for previous)'
+        required: false
+        type: string
+
+env:
+  GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  GCP_REGION: europe-west1
+
+jobs:
+  rollback:
+    name: Rollback ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Get current and previous revisions
+        id: revisions
+        run: |
+          SERVICE_NAME="weighin-backend-${{ inputs.environment }}"
+          
+          # Get all revisions
+          REVISIONS=$(gcloud run revisions list \
+            --service=$SERVICE_NAME \
+            --region=${{ env.GCP_REGION }} \
+            --platform=managed \
+            --format='value(metadata.name)' \
+            --sort-by='~metadata.creationTimestamp')
+          
+          CURRENT_REVISION=$(echo "$REVISIONS" | head -n 1)
+          PREVIOUS_REVISION=$(echo "$REVISIONS" | head -n 2 | tail -n 1)
+          
+          echo "current=$CURRENT_REVISION" >> $GITHUB_OUTPUT
+          echo "previous=$PREVIOUS_REVISION" >> $GITHUB_OUTPUT
+          
+          echo "Current revision: $CURRENT_REVISION"
+          echo "Previous revision: $PREVIOUS_REVISION"
+
+      - name: Determine rollback target
+        id: target
+        run: |
+          if [ -n "${{ inputs.revision }}" ]; then
+            TARGET_REVISION="${{ inputs.revision }}"
+            echo "Using specified revision: $TARGET_REVISION"
+          else
+            TARGET_REVISION="${{ steps.revisions.outputs.previous }}"
+            echo "Using previous revision: $TARGET_REVISION"
+          fi
+          
+          echo "revision=$TARGET_REVISION" >> $GITHUB_OUTPUT
+
+      - name: Perform rollback
+        run: |
+          SERVICE_NAME="weighin-backend-${{ inputs.environment }}"
+          TARGET_REVISION="${{ steps.target.outputs.revision }}"
+          
+          echo "Rolling back $SERVICE_NAME to $TARGET_REVISION..."
+          
+          gcloud run services update-traffic $SERVICE_NAME \
+            --region=${{ env.GCP_REGION }} \
+            --to-revisions="$TARGET_REVISION=100" \
+            --quiet
+          
+          echo "✓ Rollback completed"
+
+      - name: Verify rollback
+        run: |
+          SERVICE_NAME="weighin-backend-${{ inputs.environment }}"
+          
+          SERVICE_URL=$(gcloud run services describe $SERVICE_NAME \
+            --region=${{ env.GCP_REGION }} \
+            --platform=managed \
+            --format='value(status.url)')
+          
+          echo "Waiting for service to stabilize..."
+          sleep 10
+          
+          # Health check
+          if curl -f -s "${SERVICE_URL}/health" | grep -q "ok"; then
+            echo "✓ Health check passed after rollback"
+          else
+            echo "⚠ Warning: Health check failed after rollback"
+            exit 1
+          fi
+
+      - name: Create rollback summary
+        run: |
+          echo "## 🔄 Rollback Completed - ${{ inputs.environment }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Successfully rolled back to previous revision" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Rollback Details" >> $GITHUB_STEP_SUMMARY
+          echo "- **Environment:** ${{ inputs.environment }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **From Revision:** ${{ steps.revisions.outputs.current }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **To Revision:** ${{ steps.target.outputs.revision }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Next Steps" >> $GITHUB_STEP_SUMMARY
+          echo "1. Investigate why the rollback was needed" >> $GITHUB_STEP_SUMMARY
+          echo "2. Fix the issue in the code" >> $GITHUB_STEP_SUMMARY
+          echo "3. Test thoroughly before redeploying" >> $GITHUB_STEP_SUMMARY
+          echo "4. Monitor the service for stability" >> $GITHUB_STEP_SUMMARY
