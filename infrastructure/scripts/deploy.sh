@@ -81,11 +81,25 @@ IMAGE_TAG="gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA"
 IMAGE_LATEST="gcr.io/$PROJECT_ID/weighin-backend:latest"
 
 gcloud builds submit \
-    --tag "$IMAGE_TAG" \
-    --tag "$IMAGE_LATEST" \
+    --config=<(cat <<EOF
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - '$IMAGE_TAG'
+      - '-t'
+      - '$IMAGE_LATEST'
+      - '-f'
+      - 'infrastructure/docker/backend.Dockerfile'
+      - '.'
+images:
+  - '$IMAGE_TAG'
+  - '$IMAGE_LATEST'
+EOF
+) \
     --timeout=10m \
     --machine-type=n1-highcpu-8 \
-    --suppress-logs \
     .
 
 echo -e "${GREEN}✓ Image built: $IMAGE_TAG${NC}"
