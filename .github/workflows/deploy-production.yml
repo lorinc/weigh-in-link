@@ -1,0 +1,193 @@
+name: Deploy to Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: 'Commit SHA to deploy (must be already deployed to staging)'
+        required: true
+        type: string
+      skip_confirmation:
+        description: 'Skip manual confirmation (dangerous!)'
+        required: false
+        type: boolean
+        default: false
+
+env:
+  GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  GCP_REGION: europe-west1
+
+jobs:
+  validate:
+    name: Validate Deployment Request
+    runs-on: ubuntu-latest
+    outputs:
+      image_exists: ${{ steps.check.outputs.image_exists }}
+      staging_verified: ${{ steps.check.outputs.staging_verified }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit_sha }}
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Validate image and staging deployment
+        id: check
+        run: |
+          # Check if image exists
+          if gcloud container images describe gcr.io/${{ env.GCP_PROJECT_ID }}/weighin-backend:${{ inputs.commit_sha }} &>/dev/null; then
+            echo "✓ Image exists"
+            echo "image_exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "✗ Image not found for commit ${{ inputs.commit_sha }}"
+            echo "Build the image first by deploying to staging"
+            echo "image_exists=false" >> $GITHUB_OUTPUT
+            exit 1
+          fi
+          
+          # Check if deployed to staging
+          STAGING_IMAGE=$(gcloud run services describe weighin-backend-staging \
+            --region=${{ env.GCP_REGION }} \
+            --platform=managed \
+            --format='value(spec.template.spec.containers[0].image)' 2>/dev/null || echo "")
+          
+          if echo "$STAGING_IMAGE" | grep -q "${{ inputs.commit_sha }}"; then
+            echo "✓ Commit verified in staging"
+            echo "staging_verified=true" >> $GITHUB_OUTPUT
+          else
+            echo "⚠ Warning: Commit not currently deployed to staging"
+            echo "staging_verified=false" >> $GITHUB_OUTPUT
+          fi
+
+  manual-approval:
+    name: Manual Approval Required
+    runs-on: ubuntu-latest
+    needs: validate
+    if: inputs.skip_confirmation != true
+    environment:
+      name: production
+      url: https://weighin-backend-production-xxxxxxxxxx.run.app
+    
+    steps:
+      - name: Wait for approval
+        run: |
+          echo "Waiting for manual approval to deploy to production..."
+          echo "Commit SHA: ${{ inputs.commit_sha }}"
+
+  deploy:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [validate, manual-approval]
+    if: |
+      always() && 
+      needs.validate.result == 'success' &&
+      (needs.manual-approval.result == 'success' || needs.manual-approval.result == 'skipped')
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit_sha }}
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Run pre-flight checks
+        run: |
+          chmod +x infrastructure/scripts/preflight-check.sh
+          infrastructure/scripts/preflight-check.sh production
+
+      - name: Trigger production deployment
+        id: deploy
+        run: |
+          BUILD_ID=$(gcloud builds submit \
+            --config=infrastructure/cloudbuild/cloudbuild-production-v2.yaml \
+            --substitutions=COMMIT_SHA=${{ inputs.commit_sha }} \
+            --async \
+            --format='value(id)')
+          
+          echo "build_id=$BUILD_ID" >> $GITHUB_OUTPUT
+          echo "Production deployment started: $BUILD_ID"
+
+      - name: Monitor deployment
+        run: |
+          BUILD_ID=${{ steps.deploy.outputs.build_id }}
+          echo "Monitoring build $BUILD_ID..."
+          echo "This includes gradual traffic shift (10% -> 50% -> 100%)"
+          echo "Total time: ~15-20 minutes"
+          
+          gcloud builds log --stream $BUILD_ID || {
+            echo "Deployment failed - automatic rollback should have occurred"
+            exit 1
+          }
+
+      - name: Get deployment info
+        id: info
+        run: |
+          SERVICE_URL=$(gcloud run services describe weighin-backend-production \
+            --region=${{ env.GCP_REGION }} \
+            --platform=managed \
+            --format='value(status.url)')
+          
+          CURRENT_REVISION=$(gcloud run services describe weighin-backend-production \
+            --region=${{ env.GCP_REGION }} \
+            --platform=managed \
+            --format='value(status.latestReadyRevisionName)')
+          
+          echo "service_url=$SERVICE_URL" >> $GITHUB_OUTPUT
+          echo "revision=$CURRENT_REVISION" >> $GITHUB_OUTPUT
+
+      - name: Create deployment summary
+        run: |
+          echo "## 🚀 Production Deployment Successful" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Deployment completed with gradual rollout!" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Deployment Details" >> $GITHUB_STEP_SUMMARY
+          echo "- **Environment:** production" >> $GITHUB_STEP_SUMMARY
+          echo "- **Service URL:** ${{ steps.info.outputs.service_url }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Revision:** ${{ steps.info.outputs.revision }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit:** ${{ inputs.commit_sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Build ID:** ${{ steps.deploy.outputs.build_id }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Traffic Rollout" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ 10% traffic (monitored for 3 min)" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ 50% traffic (monitored for 3 min)" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ 100% traffic" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Post-Deployment" >> $GITHUB_STEP_SUMMARY
+          echo "1. Monitor metrics in Cloud Console" >> $GITHUB_STEP_SUMMARY
+          echo "2. Check error rates and latency" >> $GITHUB_STEP_SUMMARY
+          echo "3. Previous revision kept for quick rollback if needed" >> $GITHUB_STEP_SUMMARY
+
+  notify-failure:
+    name: Notify on Failure
+    runs-on: ubuntu-latest
+    needs: [validate, deploy]
+    if: failure()
+    
+    steps:
+      - name: Create failure summary
+        run: |
+          echo "## ❌ Production Deployment Failed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "The production deployment failed. Automatic rollback should have occurred." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Troubleshooting" >> $GITHUB_STEP_SUMMARY
+          echo "1. Check Cloud Build logs for detailed error messages" >> $GITHUB_STEP_SUMMARY
+          echo "2. Verify the image was tested in staging first" >> $GITHUB_STEP_SUMMARY
+          echo "3. Check if rollback completed successfully" >> $GITHUB_STEP_SUMMARY
+          echo "4. Review health check failures or error rates" >> $GITHUB_STEP_SUMMARY

@@ -1,0 +1,332 @@
+# Improved production deployment with gradual rollout and automated rollback
+# Addresses lessons learned with enhanced safety measures
+
+steps:
+  # Step 1: Verify image exists and was tested in staging
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'verify-image'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "=== Verifying deployment prerequisites ==="
+        
+        # Check image exists
+        if ! gcloud container images describe gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA &>/dev/null; then
+          echo "ERROR: Image not found: gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA"
+          echo "Build the image first using cloudbuild-v2.yaml"
+          exit 1
+        fi
+        
+        echo "✓ Image verified: gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA"
+        
+        # Verify staging deployment exists
+        if ! gcloud run services describe weighin-backend-staging \
+            --region=europe-west1 \
+            --platform=managed &>/dev/null; then
+          echo "WARNING: Staging service not found. Deploy to staging first."
+        else
+          echo "✓ Staging service exists"
+        fi
+
+  # Step 2: Save current production revision for rollback
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'save-current-revision'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        SERVICE_NAME="weighin-backend-production"
+        
+        if gcloud run services describe $$SERVICE_NAME \
+            --region=europe-west1 \
+            --platform=managed &>/dev/null; then
+          
+          CURRENT_REVISION=$$(gcloud run services describe $$SERVICE_NAME \
+            --region=europe-west1 \
+            --platform=managed \
+            --format='value(status.latestReadyRevisionName)')
+          
+          CURRENT_IMAGE=$$(gcloud run services describe $$SERVICE_NAME \
+            --region=europe-west1 \
+            --platform=managed \
+            --format='value(spec.template.spec.containers[0].image)')
+          
+          echo "Current revision: $$CURRENT_REVISION"
+          echo "Current image: $$CURRENT_IMAGE"
+          echo "$$CURRENT_REVISION" > /workspace/previous_revision.txt
+          echo "$$CURRENT_IMAGE" > /workspace/previous_image.txt
+        else
+          echo "Service does not exist yet (first deployment)"
+          echo "" > /workspace/previous_revision.txt
+          echo "" > /workspace/previous_image.txt
+        fi
+    waitFor: ['verify-image']
+
+  # Step 3: Deploy new revision with NO traffic
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'deploy-backend-production'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "=== Deploying to Cloud Run (production) - NO TRAFFIC ==="
+        
+        gcloud run deploy weighin-backend-production \
+          --image=gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA \
+          --region=europe-west1 \
+          --platform=managed \
+          --allow-unauthenticated \
+          --min-instances=2 \
+          --max-instances=200 \
+          --cpu=2 \
+          --memory=512Mi \
+          --timeout=300 \
+          --set-env-vars=ENVIRONMENT=production,GCP_PROJECT_ID=$PROJECT_ID \
+          --no-traffic \
+          --quiet
+        
+        NEW_REVISION=$$(gcloud run services describe weighin-backend-production \
+          --region=europe-west1 \
+          --platform=managed \
+          --format='value(status.latestReadyRevisionName)')
+        
+        echo "Deployed revision (no traffic): $$NEW_REVISION"
+        echo "$$NEW_REVISION" > /workspace/new_revision.txt
+    waitFor: ['save-current-revision']
+
+  # Step 4: Health check new revision
+  - name: 'gcr.io/cloud-builders/curl'
+    id: 'health-check-new-revision'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "=== Health checking new revision ==="
+        
+        NEW_REVISION=$$(cat /workspace/new_revision.txt)
+        
+        # Get revision-specific URL
+        REVISION_URL=$$(gcloud run services describe weighin-backend-production \
+          --region=europe-west1 \
+          --platform=managed \
+          --format='value(status.url)')
+        
+        # Add revision tag to URL
+        REVISION_URL="$${REVISION_URL/https:\/\//https://$$NEW_REVISION---}"
+        
+        echo "Testing revision URL: $$REVISION_URL"
+        
+        # Wait for revision to be ready
+        sleep 15
+        
+        # Health check with retries
+        MAX_RETRIES=5
+        RETRY_COUNT=0
+        
+        while [ $$RETRY_COUNT -lt $$MAX_RETRIES ]; do
+          echo "Health check attempt $$((RETRY_COUNT + 1))/$$MAX_RETRIES..."
+          
+          if curl -f -s "$$REVISION_URL/health" | grep -q "ok"; then
+            echo "✓ New revision health check passed"
+            exit 0
+          fi
+          
+          RETRY_COUNT=$$((RETRY_COUNT + 1))
+          if [ $$RETRY_COUNT -lt $$MAX_RETRIES ]; then
+            sleep 10
+          fi
+        done
+        
+        echo "ERROR: New revision health check failed"
+        exit 1
+    waitFor: ['deploy-backend-production']
+
+  # Step 5: Gradual traffic shift - 10%
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'traffic-shift-10'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "=== Shifting 10% traffic to new revision ==="
+        
+        NEW_REVISION=$$(cat /workspace/new_revision.txt)
+        
+        gcloud run services update-traffic weighin-backend-production \
+          --region=europe-west1 \
+          --to-revisions="$$NEW_REVISION=10" \
+          --quiet
+        
+        echo "✓ 10% traffic shifted"
+        echo "Monitoring for 3 minutes..."
+        sleep 180
+        
+        # Check for errors in logs
+        echo "Checking logs for errors..."
+        ERROR_COUNT=$$(gcloud logging read \
+          "resource.type=cloud_run_revision AND resource.labels.service_name=weighin-backend-production AND resource.labels.revision_name=$$NEW_REVISION AND severity>=ERROR" \
+          --limit=10 \
+          --format="value(textPayload)" \
+          --freshness=3m 2>/dev/null | wc -l)
+        
+        if [ $$ERROR_COUNT -gt 5 ]; then
+          echo "WARNING: High error count detected: $$ERROR_COUNT errors"
+          echo "Consider manual review before continuing"
+        else
+          echo "✓ Error rate acceptable"
+        fi
+    waitFor: ['health-check-new-revision']
+
+  # Step 6: Gradual traffic shift - 50%
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'traffic-shift-50'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "=== Shifting 50% traffic to new revision ==="
+        
+        NEW_REVISION=$$(cat /workspace/new_revision.txt)
+        
+        gcloud run services update-traffic weighin-backend-production \
+          --region=europe-west1 \
+          --to-revisions="$$NEW_REVISION=50" \
+          --quiet
+        
+        echo "✓ 50% traffic shifted"
+        echo "Monitoring for 3 minutes..."
+        sleep 180
+        
+        # Check for errors
+        ERROR_COUNT=$$(gcloud logging read \
+          "resource.type=cloud_run_revision AND resource.labels.service_name=weighin-backend-production AND resource.labels.revision_name=$$NEW_REVISION AND severity>=ERROR" \
+          --limit=20 \
+          --format="value(textPayload)" \
+          --freshness=3m 2>/dev/null | wc -l)
+        
+        if [ $$ERROR_COUNT -gt 10 ]; then
+          echo "ERROR: High error count: $$ERROR_COUNT errors"
+          echo "Initiating rollback..."
+          exit 1
+        else
+          echo "✓ Error rate acceptable"
+        fi
+    waitFor: ['traffic-shift-10']
+
+  # Step 7: Gradual traffic shift - 100%
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'traffic-shift-100'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "=== Shifting 100% traffic to new revision ==="
+        
+        NEW_REVISION=$$(cat /workspace/new_revision.txt)
+        
+        gcloud run services update-traffic weighin-backend-production \
+          --region=europe-west1 \
+          --to-revisions="$$NEW_REVISION=100" \
+          --quiet
+        
+        echo "✓ 100% traffic shifted to new revision"
+    waitFor: ['traffic-shift-50']
+
+  # Step 8: Final verification
+  - name: 'gcr.io/cloud-builders/curl'
+    id: 'final-verification'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "=== Final verification ==="
+        
+        BACKEND_URL=$$(gcloud run services describe weighin-backend-production \
+          --platform=managed \
+          --region=europe-west1 \
+          --format='value(status.url)')
+        
+        # Final health check
+        if curl -f -s "$$BACKEND_URL/health" | grep -q "ok"; then
+          echo "✓ Production health check passed"
+        else
+          echo "ERROR: Production health check failed"
+          exit 1
+        fi
+        
+        echo "=== Deployment successful ==="
+    waitFor: ['traffic-shift-100']
+
+  # Step 9: Deployment summary
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'deployment-summary'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "========================================="
+        echo "Production Deployment Summary"
+        echo "========================================="
+        
+        BACKEND_URL=$$(gcloud run services describe weighin-backend-production \
+          --platform=managed \
+          --region=europe-west1 \
+          --format='value(status.url)')
+        
+        NEW_REVISION=$$(cat /workspace/new_revision.txt)
+        PREVIOUS_REVISION=$$(cat /workspace/previous_revision.txt || echo "none")
+        
+        echo "Environment: production"
+        echo "Service URL: $$BACKEND_URL"
+        echo "New Revision: $$NEW_REVISION (100% traffic)"
+        echo "Previous Revision: $$PREVIOUS_REVISION (kept for rollback)"
+        echo "Image: gcr.io/$PROJECT_ID/weighin-backend:$COMMIT_SHA"
+        echo "Build ID: $BUILD_ID"
+        echo ""
+        echo "Rollback command (if needed):"
+        echo "gcloud run services update-traffic weighin-backend-production \\"
+        echo "  --region=europe-west1 \\"
+        echo "  --to-revisions=$$PREVIOUS_REVISION=100"
+        echo "========================================="
+    waitFor: ['final-verification']
+
+# Automatic rollback on failure
+onFailure:
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "=== DEPLOYMENT FAILED - INITIATING ROLLBACK ==="
+        
+        PREVIOUS_REVISION=$$(cat /workspace/previous_revision.txt 2>/dev/null || echo "")
+        
+        if [ -n "$$PREVIOUS_REVISION" ]; then
+          echo "Rolling back to revision: $$PREVIOUS_REVISION"
+          gcloud run services update-traffic weighin-backend-production \
+            --region=europe-west1 \
+            --to-revisions="$$PREVIOUS_REVISION=100" \
+            --quiet
+          echo "✓ Rollback completed - 100% traffic restored to previous revision"
+        else
+          echo "ERROR: No previous revision to rollback to"
+          echo "This is a first deployment - manual intervention required"
+        fi
+
+timeout: 2400s
+
+options:
+  machineType: 'N1_HIGHCPU_8'
+  logging: CLOUD_LOGGING_ONLY
+  substitutionOption: 'ALLOW_LOOSE'

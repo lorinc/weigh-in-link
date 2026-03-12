@@ -18,7 +18,7 @@ ARTIFACTS_DIR="artifacts/${TIMESTAMP}"
 LATEST_DIR="artifacts/latest"
 
 echo -e "${BLUE}========================================${NC}"
-echo -e "${BLUE}Sprint 1 UAT - Foundation & Database${NC}"
+echo -e "${BLUE}Sprint 1 UAT - Firestore Schema${NC}"
 echo -e "${BLUE}========================================${NC}"
 echo ""
 
@@ -45,15 +45,6 @@ fi
 echo -e "${GREEN}✓ Node.js $(node --version)${NC}"
 echo "[$(date)] Node.js $(node --version)" >> "${LOG_FILE}"
 
-# Check PostgreSQL
-if ! command -v psql &> /dev/null; then
-    echo -e "${RED}✗ PostgreSQL not found${NC}"
-    echo "[$(date)] ERROR: PostgreSQL not found" >> "${LOG_FILE}"
-    exit 1
-fi
-echo -e "${GREEN}✓ PostgreSQL available${NC}"
-echo "[$(date)] PostgreSQL available" >> "${LOG_FILE}"
-
 # Check .env.test
 if [ ! -f ".env.test" ]; then
     echo -e "${RED}✗ .env.test not found${NC}"
@@ -63,21 +54,32 @@ fi
 echo -e "${GREEN}✓ .env.test found${NC}"
 echo "[$(date)] .env.test found" >> "${LOG_FILE}"
 
+# Check GCP credentials or emulator
+source .env.test
+if [ -z "$FIRESTORE_EMULATOR_HOST" ] && [ -z "$GOOGLE_APPLICATION_CREDENTIALS" ]; then
+    echo -e "${YELLOW}⚠ Warning: Neither FIRESTORE_EMULATOR_HOST nor GOOGLE_APPLICATION_CREDENTIALS set${NC}"
+    echo -e "${YELLOW}⚠ Tests will attempt to use Application Default Credentials${NC}"
+    echo "[$(date)] Warning: Using Application Default Credentials" >> "${LOG_FILE}"
+else
+    if [ -n "$FIRESTORE_EMULATOR_HOST" ]; then
+        echo -e "${GREEN}✓ Using Firestore Emulator at ${FIRESTORE_EMULATOR_HOST}${NC}"
+        echo "[$(date)] Using Firestore Emulator" >> "${LOG_FILE}"
+    else
+        echo -e "${GREEN}✓ Using service account credentials${NC}"
+        echo "[$(date)] Using service account credentials" >> "${LOG_FILE}"
+    fi
+fi
+
 echo ""
 
-# Clean test database
-echo -e "${YELLOW}Cleaning test database...${NC}"
-echo "[$(date)] Cleaning test database" >> "${LOG_FILE}"
-npm run db:clean:test >> "${LOG_FILE}" 2>&1 || true
-echo -e "${GREEN}✓ Database cleaned${NC}"
-
-# Run migrations
-echo -e "${YELLOW}Running database migrations...${NC}"
-echo "[$(date)] Running migrations" >> "${LOG_FILE}"
-npm run db:migrate:test >> "${LOG_FILE}" 2>&1
-echo -e "${GREEN}✓ Migrations completed${NC}"
-
-echo ""
+# Install dependencies if needed
+if [ ! -d "node_modules" ]; then
+    echo -e "${YELLOW}Installing dependencies...${NC}"
+    echo "[$(date)] Installing dependencies" >> "${LOG_FILE}"
+    npm install >> "${LOG_FILE}" 2>&1
+    echo -e "${GREEN}✓ Dependencies installed${NC}"
+    echo ""
+fi
 
 # Run test suites
 echo -e "${YELLOW}Running test suites...${NC}"
@@ -90,14 +92,6 @@ npm test -- --coverage --json --outputFile="${ARTIFACTS_DIR}/test-results.json" 
 TEST_EXIT_CODE=${PIPESTATUS[0]}
 
 echo ""
-
-# Generate database schema dump
-echo -e "${YELLOW}Generating database schema dump...${NC}"
-echo "[$(date)] Generating schema dump" >> "${LOG_FILE}"
-pg_dump --schema-only --no-owner --no-privileges \
-    $(grep DATABASE_URL .env.test | cut -d '=' -f2) \
-    > "${ARTIFACTS_DIR}/database-schema-dump.sql" 2>> "${LOG_FILE}"
-echo -e "${GREEN}✓ Schema dump created${NC}"
 
 # Copy coverage report
 if [ -d "coverage" ]; then
