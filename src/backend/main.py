@@ -28,7 +28,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-db = firestore.Client(project=os.getenv("FIRESTORE_PROJECT"))
+db = firestore.Client(project=os.getenv("GCP_PROJECT_ID"))
 auth_service = AuthService()
 sprint_service = SprintService(db)
 
