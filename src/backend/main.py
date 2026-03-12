@@ -114,11 +114,7 @@ async def validate_session_token(request: SessionTokenValidateRequest):
 
 
 # Sprint CRUD endpoints
-@app.post(
-    "/api/v1/sprints",
-    response_model=SprintCreateResponse,
-    status_code=status.HTTP_201_CREATED,
-)
+@app.post("/api/v1/sprints", response_model=SprintCreateResponse, status_code=201)
 async def create_sprint(sprint_data: SprintCreate):
     """Create a new sprint."""
     try:
