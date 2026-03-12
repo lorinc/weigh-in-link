@@ -45,11 +45,11 @@ steps:
     args:
       - '-c'
       - |
-        BACKEND_URL=$(gcloud run services describe weighin-backend-staging \
+        BACKEND_URL=$$(gcloud run services describe weighin-backend-staging \
           --platform managed \
           --region europe-west1 \
           --format 'value(status.url)')
-        curl -f $BACKEND_URL/health || exit 1
+        curl -f $$BACKEND_URL/health || exit 1
     id: 'health-check'
     waitFor: ['deploy-backend-staging']
 
