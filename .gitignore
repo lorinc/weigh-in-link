@@ -69,6 +69,9 @@ progress.txt
 notes.txt
 *.cascade.md
 
+# Archive folder (old specs and drafts)
+archive/
+
 # Git hooks (installed locally, not committed)
 .git-hooks/.installed
 
