@@ -1,4 +1,6 @@
+import os
 from datetime import datetime, timezone
+from pathlib import Path
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
@@ -7,7 +9,13 @@ from google.cloud import firestore
 from services.auth import AuthService
 
 router = APIRouter()
-templates = Jinja2Templates(directory="src/backend/templates")
+
+# Determine template directory based on environment
+# In production (Docker), templates are at /app/templates
+# In local dev, templates are at src/backend/templates
+template_dir = Path("templates") if Path("templates").exists() else Path("src/backend/templates")
+templates = Jinja2Templates(directory=str(template_dir))
+
 auth_service = AuthService()
 
 
