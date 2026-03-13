@@ -316,7 +316,7 @@ These are acceptable for Sprint 2 POC and can be enhanced in future sprints.
 ### Cloud Scheduler Configuration:
 ```yaml
 name: update-sprint-states
-schedule: "* * * * *"  # Every minute
+schedule: "0 * * * *"  # Every hour
 target: /cron/update-sprint-states
 method: POST
 ```

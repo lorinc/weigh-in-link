@@ -96,7 +96,7 @@ cd tests/uat/sprint-2
 - `POST /api/v1/sprints` - Create sprint
 - `GET /api/v1/sprints/{sprint_id}` - Get sprint
 - `PATCH /api/v1/sprints/{sprint_id}` - Update sprint
-- `POST /cron/update-sprint-states` - State transition cron
+- `POST /cron/update-sprint-states` - **Cron endpoint**: hourly transition cron
 
 ---
 

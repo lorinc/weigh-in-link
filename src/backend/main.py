@@ -183,7 +183,7 @@ async def archive_sprint(sprint_id: str, request: ArchiveSprintRequest):
 async def update_sprint_states():
     """
     Cron endpoint to check and update sprint states.
-    Called by Cloud Scheduler every minute.
+    Called by Cloud Scheduler hourly.
     """
     try:
         transitions = lifecycle_service.check_and_update_sprint_states()
