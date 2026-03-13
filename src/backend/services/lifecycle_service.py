@@ -24,6 +24,9 @@ class LifecycleService:
         """
         Check all sprints and update their states if needed.
         Returns count of sprints transitioned by state.
+        
+        Note: State is computed from starts_at/ends_at, not stored.
+        This method is kept for potential future use (e.g., sending notifications).
         """
         now = datetime.now(timezone.utc)
         transitions = {
@@ -32,43 +35,38 @@ class LifecycleService:
         }
         
         sprints_ref = self.db.collection("sprints")
+        all_sprints = sprints_ref.stream()
         
-        scheduled_sprints = sprints_ref.where("state", "==", "scheduled").stream()
-        for sprint_doc in scheduled_sprints:
+        for sprint_doc in all_sprints:
             sprint_data = sprint_doc.to_dict()
             starts_at = sprint_data["starts_at"]
-            
-            if now >= starts_at:
-                sprint_doc.reference.update({
-                    "state": "active",
-                    "updated_at": firestore.SERVER_TIMESTAMP
-                })
-                transitions["scheduled_to_active"] += 1
-        
-        active_sprints = sprints_ref.where("state", "==", "active").stream()
-        for sprint_doc in active_sprints:
-            sprint_data = sprint_doc.to_dict()
             ends_at = sprint_data["ends_at"]
             
-            if now >= ends_at:
-                sprint_doc.reference.update({
-                    "state": "closed",
-                    "updated_at": firestore.SERVER_TIMESTAMP
-                })
+            current_state = self.get_sprint_state(starts_at, ends_at)
+            
+            if current_state == "active" and now >= starts_at:
+                transitions["scheduled_to_active"] += 1
+            elif current_state == "closed" and now >= ends_at:
                 transitions["active_to_closed"] += 1
         
         return transitions
     
     def get_sprints_by_state(self, state: str) -> List[Dict]:
-        """Get all sprints in a specific state."""
+        """Get all sprints in a specific state (computed from timestamps)."""
         sprints_ref = self.db.collection("sprints")
-        sprints = sprints_ref.where("state", "==", state).stream()
+        all_sprints = sprints_ref.stream()
         
         result = []
-        for sprint_doc in sprints:
+        for sprint_doc in all_sprints:
             sprint_data = sprint_doc.to_dict()
-            sprint_data["id"] = sprint_doc.id
-            result.append(sprint_data)
+            starts_at = sprint_data["starts_at"]
+            ends_at = sprint_data["ends_at"]
+            
+            current_state = self.get_sprint_state(starts_at, ends_at)
+            
+            if current_state == state:
+                sprint_data["id"] = sprint_doc.id
+                result.append(sprint_data)
         
         return result
     
@@ -84,12 +82,17 @@ class LifecycleService:
             return False
         
         sprint_data = sprint_doc.to_dict()
+        starts_at = sprint_data["starts_at"]
+        ends_at = sprint_data["ends_at"]
         
-        if sprint_data.get("state") == "closed":
+        current_state = self.get_sprint_state(starts_at, ends_at)
+        
+        if current_state == "closed":
             return False
         
+        now = datetime.now(timezone.utc)
         sprint_ref.update({
-            "state": "closed",
+            "ends_at": now,
             "closed_early": True,
             "updated_at": firestore.SERVER_TIMESTAMP
         })

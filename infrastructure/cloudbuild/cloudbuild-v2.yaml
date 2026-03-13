@@ -67,15 +67,16 @@ steps:
   # Step 3: Run unit tests
   - name: 'python:3.11-slim'
     id: 'unit-tests-backend'
-    dir: 'src/backend'
     entrypoint: 'bash'
     args:
       - '-c'
       - |
         set -e
+        cd src/backend
         pip install -r requirements-dev.txt
-        echo "Running pytest..."
-        pytest -v --tb=short || {
+        cd /workspace
+        echo "Running pytest from repository root..."
+        python -m pytest tests/local/backend/unit/ -v --tb=short || {
           echo "ERROR: Unit tests failed"
           exit 1
         }

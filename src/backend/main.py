@@ -41,11 +41,6 @@ lifecycle_service = LifecycleService(db)
 app.include_router(sprint_router)
 
 
-@app.get("/")
-async def root():
-    return {"message": "Weigh-In Sprint API"}
-
-
 @app.get("/health")
 async def health():
     return {"status": "ok"}
