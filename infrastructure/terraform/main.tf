@@ -144,3 +144,15 @@ module "monitoring" {
   alert_email             = var.alert_email
   backend_service_name    = module.cloud_run_backend.service_name
 }
+
+# Billing Budget Module
+module "billing" {
+  source = "./modules/billing"
+  
+  project_id       = var.project_id
+  billing_account  = var.billing_account
+  environment      = var.environment
+  alert_email      = var.alert_email
+  budget_amount    = 10
+  alert_thresholds = [0.25, 0.50]
+}

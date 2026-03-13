@@ -281,6 +281,7 @@ Deployments are also automated via GitHub Actions:
 ### Deployment
 - **[Deployment V2](docs/deployment/V2/)** - Current deployment process
 - **[Security](docs/deployment/SECURITY.md)** - Security considerations
+- **[Cost Monitoring](docs/deployment/COST_MONITORING.md)** - Budget alerts & cost protection
 
 ## Quality Standards
 

@@ -46,3 +46,8 @@ variable "alert_email" {
   description = "Email address for alerts"
   type        = string
 }
+
+variable "billing_account" {
+  description = "GCP billing account ID (format: XXXXXX-XXXXXX-XXXXXX)"
+  type        = string
+}

@@ -1,2 +1,3 @@
-project_id  = "weighin-sprint-staging"
-alert_email = "alerts@example.com"
+project_id       = "weighin-sprint-staging"
+alert_email      = "alerts@example.com"
+billing_account  = "XXXXXX-XXXXXX-XXXXXX"
