@@ -2,6 +2,7 @@ import os
 
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from google.cloud import firestore
 from pydantic import BaseModel, ValidationError
 
@@ -13,6 +14,8 @@ from models.sprint import (
 )
 from services.auth import AuthService
 from services.sprint_service import SprintService
+from services.lifecycle_service import LifecycleService
+from routes.sprint_routes import router as sprint_router
 
 app = FastAPI(
     title="Weigh-In Sprint API",
@@ -28,14 +31,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.mount("/static", StaticFiles(directory="public"), name="static")
+
 db = firestore.Client(project=os.getenv("GCP_PROJECT_ID"))
 auth_service = AuthService()
 sprint_service = SprintService(db)
+lifecycle_service = LifecycleService(db)
 
-
-@app.get("/")
-async def root():
-    return {"message": "Weigh-In Sprint API"}
+app.include_router(sprint_router)
 
 
 @app.get("/health")
@@ -167,5 +170,22 @@ async def archive_sprint(sprint_id: str, request: ArchiveSprintRequest):
         return sprint
     except PermissionError:
         raise HTTPException(status_code=403, detail="Invalid admin token")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/cron/update-sprint-states")
+async def update_sprint_states():
+    """
+    Cron endpoint to check and update sprint states.
+    Called by Cloud Scheduler hourly.
+    """
+    try:
+        transitions = lifecycle_service.check_and_update_sprint_states()
+        return {
+            "status": "success",
+            "transitions": transitions,
+            "message": f"Updated {sum(transitions.values())} sprints"
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

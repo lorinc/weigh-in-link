@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pre-flight validation script for deployment
+# Pre-flight validation script for deployment and local development
 # Catches common issues before triggering expensive Cloud Build jobs
 
 set -e
@@ -15,7 +15,7 @@ ERRORS=0
 WARNINGS=0
 
 echo "========================================="
-echo "Pre-flight Deployment Check - ${ENVIRONMENT}"
+echo "Pre-flight Check - ${ENVIRONMENT}"
 echo "========================================="
 echo ""
 
@@ -36,6 +36,138 @@ success() {
     echo -e "${GREEN}✓ $1${NC}"
 }
 
+# For local environment, run Python quality checks
+if [ "$ENVIRONMENT" = "local" ]; then
+    echo "Running local development quality checks..."
+    echo ""
+    
+    # Get repository root
+    REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+    BACKEND_DIR="${REPO_ROOT}/src/backend"
+    
+    # 1. Check Python is installed
+    echo "1. Checking Python..."
+    if ! command -v python3 &> /dev/null; then
+        error "python3 not found. Install Python 3.11+"
+    else
+        PYTHON_VERSION=$(python3 --version | cut -d' ' -f2)
+        success "Python installed: $PYTHON_VERSION"
+    fi
+    
+    # 2. Check pip is installed
+    echo ""
+    echo "2. Checking pip..."
+    if ! command -v pip3 &> /dev/null; then
+        error "pip3 not found"
+    else
+        success "pip3 installed"
+    fi
+    
+    # 3. Check required Python packages
+    echo ""
+    echo "3. Checking Python dependencies..."
+    REQUIRED_PACKAGES=("ruff" "pytest" "pytest-cov" "mypy" "bandit" "pip-audit")
+    for package in "${REQUIRED_PACKAGES[@]}"; do
+        if python3 -m pip show "$package" &>/dev/null; then
+            VERSION=$(python3 -m pip show "$package" | grep "Version:" | cut -d' ' -f2)
+            success "$package installed ($VERSION)"
+        else
+            error "$package not installed. Run: pip install $package"
+        fi
+    done
+    
+    # 4. Run ruff linting
+    echo ""
+    echo "4. Running ruff linting..."
+    if cd "$BACKEND_DIR" && python3 -m ruff check . &>/dev/null; then
+        success "Ruff linting passed"
+    else
+        error "Ruff linting failed. Run: cd src/backend && ruff check ."
+    fi
+    
+    # 5. Run ruff formatting check
+    echo ""
+    echo "5. Checking code formatting..."
+    if cd "$BACKEND_DIR" && python3 -m ruff format --check . &>/dev/null; then
+        success "Code formatting correct"
+    else
+        error "Code formatting issues found. Run: cd src/backend && ruff format ."
+    fi
+    
+    # 6. Run mypy type checking
+    echo ""
+    echo "6. Running type checking..."
+    if cd "$BACKEND_DIR" && python3 -m mypy . &>/dev/null; then
+        success "Type checking passed"
+    else
+        warning "Type checking found issues. Run: cd src/backend && mypy ."
+    fi
+    
+    # 7. Check for debug code
+    echo ""
+    echo "7. Checking for debug code..."
+    DEBUG_PYTHON=$(grep -r "print(\|pdb\|breakpoint(" "$BACKEND_DIR" --include="*.py" --exclude-dir="__pycache__" 2>/dev/null | grep -v "def " || true)
+    DEBUG_JS=$(grep -r "console\.log\|debugger" "${REPO_ROOT}/public" --include="*.js" 2>/dev/null || true)
+    
+    if [ -z "$DEBUG_PYTHON" ] && [ -z "$DEBUG_JS" ]; then
+        success "No debug code found"
+    else
+        if [ -n "$DEBUG_PYTHON" ]; then
+            error "Python debug code found (print/pdb/breakpoint)"
+            echo "$DEBUG_PYTHON" | head -5
+        fi
+        if [ -n "$DEBUG_JS" ]; then
+            error "JavaScript debug code found (console.log/debugger)"
+            echo "$DEBUG_JS" | head -5
+        fi
+    fi
+    
+    # 8. Run unit tests
+    echo ""
+    echo "8. Running unit tests..."
+    if cd "$BACKEND_DIR" && python3 -m pytest tests/unit/ -v --tb=short &>/dev/null; then
+        success "Unit tests passed"
+    else
+        error "Unit tests failed. Run: cd src/backend && pytest tests/unit/ -v"
+    fi
+    
+    # 9. Run security audit
+    echo ""
+    echo "9. Running security audit..."
+    if cd "$BACKEND_DIR" && python3 -m bandit -r . -ll &>/dev/null; then
+        success "Security audit passed"
+    else
+        warning "Security issues found. Run: cd src/backend && bandit -r . -ll"
+    fi
+    
+    # 10. Check dependency vulnerabilities
+    echo ""
+    echo "10. Checking dependency vulnerabilities..."
+    if cd "$BACKEND_DIR" && python3 -m pip_audit &>/dev/null; then
+        success "No known vulnerabilities in dependencies"
+    else
+        warning "Vulnerabilities found. Run: cd src/backend && pip-audit"
+    fi
+    
+    # Summary for local
+    echo ""
+    echo "========================================="
+    echo "Local Quality Check Summary"
+    echo "========================================="
+    if [ $ERRORS -eq 0 ] && [ $WARNINGS -eq 0 ]; then
+        echo -e "${GREEN}✓ All checks passed! Code is ready to commit.${NC}"
+        exit 0
+    elif [ $ERRORS -eq 0 ]; then
+        echo -e "${YELLOW}⚠ $WARNINGS warning(s) found. Review before committing.${NC}"
+        exit 0
+    else
+        echo -e "${RED}✗ $ERRORS error(s) and $WARNINGS warning(s) found.${NC}"
+        echo -e "${RED}Fix errors before committing.${NC}"
+        exit 1
+    fi
+fi
+
+# For staging/production, run deployment checks
 # 1. Verify gcloud is installed and authenticated
 echo "1. Checking gcloud CLI..."
 if ! command -v gcloud &> /dev/null; then

@@ -4,395 +4,340 @@ A time-boxed feedback collection tool for gathering prioritized input from close
 
 ## Project Status
 
-📋 **Planning Phase** - Roadmap and development framework established
+✅ **Sprint 1 Complete** - Foundation & Database  
+✅ **Sprint 2 Complete** - Sprint Creation & Admin Dashboard  
+🚧 **Sprint 3 In Progress** - Participant Flow & Topics
 
 ## Quick Links
 
-- **[Quick Start Guide](docs/QUICK_START.md)** - Get started quickly
-- **[Development Roadmap](docs/ROADMAP.md)** - 6-sprint development plan with UAT
-- **[Testing Strategy](docs/TESTING_STRATEGY.md)** - Comprehensive testing approach
-- **[Development Discipline](docs/DEVELOPMENT_DISCIPLINE.md)** - Code quality workflow
-- **[Functional Spec](docs/weighin_sprint_functional_spec.md)** - Product requirements
-- **[Architecture](docs/architecture_gcp.md)** - GCP infrastructure design
+- **[Functional Spec](docs/specs/weighin_sprint_functional_spec.md)** - Complete product specification
+- **[Testing Guide](tests/README.md)** - How to run tests
+- **[Roadmap](docs/plan/ROADMAP.md)** - Development plan
+- **[Architecture](docs/specs/architecture_gcp.md)** - GCP infrastructure design
+- **[Tech Stack](docs/specs/TECH_STACK.md)** - Technology choices
 
-## Key Principles
+## Project Structure
 
-### 1. Testing Code Separate from System Code
 ```
-src/          # System code ONLY
-tests/        # Testing code ONLY (completely separate)
+weighin.link/
+├── src/
+│   └── backend/              # FastAPI backend
+│       ├── models/           # Pydantic data models
+│       ├── routes/           # API routes
+│       ├── services/         # Business logic
+│       ├── templates/        # Jinja2 templates
+│       └── main.py           # Application entry point
+│
+├── tests/                    # All tests organized by environment
+│   ├── local/                # Local tests (mocked Firebase)
+│   │   ├── backend/
+│   │   │   ├── unit/         # Unit tests
+│   │   │   └── integration/  # Integration tests
+│   │   └── run_local_tests.sh
+│   │
+│   ├── staging/              # Staging environment tests
+│   │   ├── backend/          # API tests
+│   │   ├── integration/      # Integration tests
+│   │   ├── e2e/              # E2E browser tests
+│   │   └── run_staging_tests.sh
+│   │
+│   ├── production/           # Production smoke tests
+│   │   └── run_production_tests.sh
+│   │
+│   ├── uat/                  # Manual UAT checklists
+│   ├── fixtures/             # Test data
+│   └── helpers/              # Test utilities
+│
+├── docs/
+│   ├── specs/                # Specifications
+│   │   ├── weighin_sprint_functional_spec.md
+│   │   ├── FIRESTORE_DATA_MODEL.md
+│   │   ├── TECH_STACK.md
+│   │   └── architecture_gcp.md
+│   ├── plan/                 # Planning docs
+│   │   └── ROADMAP.md
+│   ├── deployment/           # Deployment docs
+│   │   └── V2/
+│   ├── SPRINT_1_IMPLEMENTATION.md
+│   ├── SPRINT_1_IMPROVEMENTS_APPLIED.md
+│   └── SPRINT_2_IMPLEMENTATION.md
+│
+├── infrastructure/           # Infrastructure as code
+│   ├── cloudbuild/           # Cloud Build configs
+│   ├── docker/               # Dockerfiles
+│   ├── firestore/            # Firestore rules & indexes
+│   └── scripts/              # Deployment scripts
+│
+├── public/                   # Static assets
+│   ├── css/
+│   └── js/
+│
+└── .github/
+    └── workflows/            # CI/CD pipelines
 ```
-
-### 2. UAT with Visible Results
-Each sprint ends with UAT showing:
-- ✅ Actual test execution (not just "Done")
-- ✅ Detailed logs with timestamps
-- ✅ Screenshots and videos
-- ✅ Coverage reports
-- ✅ Performance metrics
-
-### 3. No Patchwork Code
-**Two-phase approach:**
-- **Explore** on `explore/*` branches (never commit)
-- **Implement** cleanly on `fix/*` or `feature/*` branches
 
 ## Getting Started
 
-### 1. Install Dependencies
+### Prerequisites
+
+- Python 3.12+
+- Google Cloud SDK
+- Firestore emulator (for local testing)
+- Playwright (for E2E tests)
+
+### Local Development Setup
+
 ```bash
-npm install
+# 1. Clone repository
+git clone <repo-url>
+cd weighin.link
+
+# 2. Set up Python environment
+cd src/backend
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+pip install -r requirements-dev.txt
+
+# 3. Configure environment
+cp .env.example .env
+# Edit .env with your settings
+
+# 4. Start Firestore emulator (separate terminal)
+gcloud emulators firestore start --host-port=localhost:8080
+
+# 5. Run backend server
+export FIRESTORE_EMULATOR_HOST="localhost:8080"
+export GCP_PROJECT_ID="weighin-link-dev"
+export BASE_URL="http://localhost:8000"
+uvicorn main:app --reload
+
+# 6. Access application
+# Homepage: http://localhost:8000/
+# API docs: http://localhost:8000/docs
 ```
 
-### 2. Install Git Hooks
+## Running Tests
+
+### Local Tests (Mocked Firebase)
+
 ```bash
-npm run hooks:install
+# Start Firestore emulator first
+gcloud emulators firestore start --host-port=localhost:8080
+
+# Run all local tests
+cd tests/local
+./run_local_tests.sh
+
+# Run specific test types
+./run_local_tests.sh unit
+./run_local_tests.sh integration
 ```
 
-This installs hooks that:
-- Block debug code (console.log, debugger)
-- Validate commit messages
-- Run tests before push
-- Enforce code quality
+### Staging Tests
 
-### 3. Set Up Development Environment
 ```bash
-# Create test database
-createdb weighin_test
+export STAGING_URL="https://weighin-link-staging-xyz.run.app"
+cd tests/staging
+./run_staging_tests.sh
 
-# Configure environment
-cp tests/uat/sprint-1/.env.test.example tests/uat/sprint-1/.env.test
-# Edit .env.test with your settings
+# Run specific test types
+./run_staging_tests.sh backend
+./run_staging_tests.sh e2e
 ```
 
-### 4. Learn the Windsurf Workflows
-```bash
-# Read Windsurf-specific guide
-cat docs/WINDSURF_HOWTO.md
+### Production Smoke Tests
 
-# Quick reference
-cat docs/QUICK_REFERENCE.md
+```bash
+export PRODUCTION_URL="https://weighin.link"
+cd tests/production
+./run_production_tests.sh
 ```
 
-Available workflows (use with `/` in Cascade chat):
-- `/start-exploration` - Begin debugging
-- `/implement-clean-fix` - Clean rewrite after exploration
-- `/new-feature` - TDD feature development
-- `/run-uat` - Execute sprint UAT
-- `/quality-check` - Pre-commit/push checks
+See **[tests/README.md](tests/README.md)** for comprehensive testing guide.
 
-### 5. Start Development
-```bash
-# Read the roadmap
-cat docs/ROADMAP.md
+## Technology Stack
 
-# Read development discipline
-cat docs/DEVELOPMENT_DISCIPLINE.md
-
-# Begin Sprint 1
-# See docs/ROADMAP.md for deliverables
-```
+- **Backend**: Python 3.12, FastAPI 0.109.0
+- **Templates**: Jinja2
+- **Styling**: Tailwind CSS (CDN)
+- **Database**: Google Cloud Firestore
+- **Authentication**: bcrypt, PyJWT
+- **Testing**: pytest, Playwright
+- **Deployment**: Cloud Run via Cloud Build
+- **Infrastructure**: GCP (Cloud Run, Firestore, Cloud Build)
 
 ## Development Workflow
 
 ### For Bug Fixes
 
 ```bash
-# 1. EXPLORE (find root cause)
-git checkout -b explore/bug-description
-# Debug freely, add logs, try approaches
-# DO NOT COMMIT
+# 1. Create fix branch
+git checkout -b fix/description
 
-# 2. IMPLEMENT (clean rewrite)
-git checkout main
-git branch -D explore/bug-description
-git checkout -b fix/bug-description
+# 2. Write test that reproduces bug
+pytest tests/local/backend/unit/test_feature.py -v
 
-# Write test that reproduces bug
-# Implement minimal fix
-# Remove all debug code
+# 3. Implement minimal fix
+# Edit source files
 
-git add <only files needed>
-git commit -m "fix: description
+# 4. Verify fix
+pytest tests/local/backend/unit/test_feature.py -v
 
-Root cause: ...
-Solution: ...
+# 5. Run all tests
+cd tests/local
+./run_local_tests.sh
 
-Fixes: #123"
-
-git push origin fix/bug-description
-# Open PR
+# 6. Commit and push
+git add <files>
+git commit -m "fix: description"
+git push origin fix/description
 ```
 
 ### For New Features
 
 ```bash
-git checkout -b feature/feature-name
+# 1. Create feature branch
+git checkout -b feat/feature-name
 
-# Implement with tests
-# Follow TDD approach
+# 2. Write tests first (TDD)
+# Create test file in tests/local/backend/unit/
 
+# 3. Implement feature
+# Create/modify source files
+
+# 4. Run tests
+cd tests/local
+./run_local_tests.sh
+
+# 5. Commit and push
 git add <files>
 git commit -m "feat: description"
-git push origin feature/feature-name
-# Open PR
+git push origin feat/feature-name
 ```
 
-## Quality Checks
+## Deployment
 
-### Before Commit
-```bash
-npm run pre-commit
-```
-- Runs linter
-- Runs unit tests
-- Blocks if debug code found
-
-### Before Push
-```bash
-npm run pre-push
-```
-- Runs all tests
-- Checks coverage (≥80%)
-- Runs build
-- Security audit
-
-### Manual Checks
-```bash
-# Lint
-npm run lint
-
-# Format
-npm run format
-
-# Tests
-npm run test
-
-# Coverage
-npm run test:coverage
-```
-
-## Git Hooks
-
-Hooks are installed in `.git/hooks/` and enforce:
-
-- **pre-commit:** No debug code, linting passes, tests pass
-- **commit-msg:** Proper format (e.g., `fix: description`)
-- **pre-push:** Full test suite, coverage ≥80%, build succeeds
-
-**Bypass (use sparingly):**
-```bash
-git commit --no-verify
-git push --no-verify
-```
-
-## Branch Naming
-
-- `explore/*` - Exploration only (never merged)
-- `fix/*` - Bug fixes
-- `feat/*` - New features
-- `refactor/*` - Code improvements
-- `test/*` - Test additions
-- `docs/*` - Documentation
-
-## Commit Message Format
-
-```
-<type>: <short summary> (max 72 chars)
-
-<detailed explanation>
-
-Root cause: <for bug fixes>
-Solution: <approach taken>
-
-Fixes: #<issue-number>
-```
-
-**Types:** `fix`, `feat`, `refactor`, `test`, `docs`, `perf`, `chore`
-
-## Sprint Structure
-
-| Sprint | Duration | Focus | UAT Tests |
-|--------|----------|-------|-----------|
-| 1 | 2 weeks | Foundation & Database | 28 tests |
-| 2 | 2 weeks | Sprint Creation & Admin | 26 tests |
-| 3 | 2 weeks | Participant Flow & Topics | 50 tests |
-| 4 | 2 weeks | Support System & Notes | 55 tests |
-| 5 | 2 weeks | Moderation & LLM | 63 tests |
-| 6 | 2 weeks | Production Hardening | 46 tests |
-
-## Running Tests
+### Staging
 
 ```bash
-# Unit tests
-npm run test:unit
-
-# Integration tests
-npm run test:integration
-
-# E2E tests
-npm run test:e2e
-
-# All tests
-npm test
-
-# With coverage
-npm run test:coverage
-
-# Watch mode
-npm run test:watch
-
-# UAT for specific sprint
-cd tests/uat/sprint-1
-./run-all.sh
+./infrastructure/scripts/deploy.sh staging
 ```
 
-## Project Structure
+### Production
 
-```
-weighin.link/
-├── src/                           # SYSTEM CODE
-│   ├── frontend/                  # Next.js frontend
-│   ├── backend/                   # Express/FastAPI backend
-│   └── shared/                    # Shared types/utils
-│
-├── tests/                         # TESTING CODE (separate)
-│   ├── unit/                      # Unit tests
-│   ├── integration/               # Integration tests
-│   ├── e2e/                       # End-to-end tests
-│   ├── uat/                       # User acceptance tests
-│   │   ├── sprint-1/
-│   │   ├── sprint-2/
-│   │   └── ...
-│   ├── fixtures/                  # Test data
-│   ├── helpers/                   # Test utilities
-│   └── mocks/                     # Mock services
-│
-├── docs/                          # Documentation
-│   ├── ROADMAP.md
-│   ├── TESTING_STRATEGY.md
-│   ├── DEVELOPMENT_DISCIPLINE.md
-│   ├── QUICK_START.md
-│   ├── weighin_sprint_functional_spec.md
-│   └── architecture_gcp.md
-│
-├── .git-hooks/                    # Git hooks
-│   ├── pre-commit
-│   ├── commit-msg
-│   ├── pre-push
-│   └── install.sh
-│
-├── .github/
-│   ├── workflows/
-│   │   └── quality-checks.yml     # CI/CD
-│   └── pull_request_template.md
-│
-├── infrastructure/                # IaC (Terraform)
-├── .gitmessage                    # Commit template
-├── .eslintrc.js                   # Linting config
-├── .prettierrc.js                 # Formatting config
-└── package.json
-```
-
-## Anti-Patterns to Avoid
-
-❌ **Don't commit exploratory code**
 ```bash
-# BAD
-git checkout -b explore/debug
-# ... debug, try things ...
-git add .
-git commit -m "trying to fix"
+./infrastructure/scripts/deploy.sh production
 ```
 
-❌ **Don't commit debug code**
-```javascript
-// BAD
-console.log('DEBUG:', data);
-debugger;
-```
+Deployments are also automated via GitHub Actions:
+- **Staging**: On merge to `main`
+- **Production**: Manual approval after staging tests pass
 
-❌ **Don't commit commented code**
-```javascript
-// BAD
-// const oldWay = () => { ... };
-// const secondTry = () => { ... };
-const finalVersion = () => { ... };
-```
+## Sprint Progress
 
-✅ **Do clean implementations**
+| Sprint | Status | Focus | Tests |
+|--------|--------|-------|-------|
+| 1 | ✅ Complete | Foundation & Database | 38 tests |
+| 2 | ✅ Complete | Sprint Creation & Admin | 26 tests |
+| 3 | 🚧 In Progress | Participant Flow & Topics | TBD |
+| 4 | 📋 Planned | Support System & Notes | TBD |
+| 5 | 📋 Planned | Moderation & LLM | TBD |
+| 6 | 📋 Planned | Production Hardening | TBD |
+
+## Key Features Implemented
+
+### Sprint 1
+- ✅ Firestore database with security rules
+- ✅ Admin token generation (256-bit, bcrypt)
+- ✅ Session token generation (JWT)
+- ✅ Sprint CRUD API endpoints
+- ✅ Comprehensive test suite
+
+### Sprint 2
+- ✅ Sprint creation form UI
+- ✅ Admin dashboard
+- ✅ Sprint editing (before start date)
+- ✅ Lifecycle state management
+- ✅ E2E browser tests
+
+## Documentation
+
+### Specifications
+- **[Functional Spec](docs/specs/weighin_sprint_functional_spec.md)** - Complete product requirements
+- **[Data Model](docs/specs/FIRESTORE_DATA_MODEL.md)** - Database schema
+- **[Architecture](docs/specs/architecture_gcp.md)** - Infrastructure design
+- **[Tech Stack](docs/specs/TECH_STACK.md)** - Technology decisions
+
+### Implementation
+- **[Sprint 1](docs/SPRINT_1_IMPLEMENTATION.md)** - Foundation implementation
+- **[Sprint 1 Improvements](docs/SPRINT_1_IMPROVEMENTS_APPLIED.md)** - Lessons learned
+- **[Sprint 2](docs/SPRINT_2_IMPLEMENTATION.md)** - UI implementation
+
+### Testing
+- **[Testing Guide](tests/README.md)** - Comprehensive testing documentation
+- **[UAT Checklists](tests/uat/)** - Sprint acceptance criteria
+
+### Deployment
+- **[Deployment V2](docs/deployment/V2/)** - Current deployment process
+- **[Security](docs/deployment/SECURITY.md)** - Security considerations
+
+## Quality Standards
+
+- **Test Coverage**: ≥ 80% for unit tests
+- **Code Quality**: Enforced by ruff linter
+- **Type Safety**: Type hints throughout Python code
+- **Security**: No secrets in code, environment-based config
+- **Documentation**: All features documented
+
+## Environment Variables
+
+Required environment variables (see `src/backend/.env.example`):
+
 ```bash
-# GOOD
-git checkout -b explore/debug
-# ... find root cause ...
-git checkout main
-git branch -D explore/debug
-git checkout -b fix/issue
-# ... clean implementation ...
-git commit -m "fix: clear description"
+# Required
+ENVIRONMENT=development|staging|production
+GCP_PROJECT_ID=weighin-link-dev
+JWT_SECRET_KEY=<secret>
+ADMIN_TOKEN_SALT_ROUNDS=12
+BASE_URL=http://localhost:8000
+
+# Optional (local development)
+FIRESTORE_EMULATOR_HOST=localhost:8080
+GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json
 ```
 
-## CI/CD
+## Troubleshooting
 
-GitHub Actions runs on every PR:
-- ✅ Linting
-- ✅ Unit tests
-- ✅ Integration tests
-- ✅ E2E tests
-- ✅ Coverage check (≥80%)
-- ✅ Build verification
-- ✅ Security audit
-- ✅ Branch name validation
-- ✅ Commit message validation
+### Emulator Not Running
+```
+Error: Connection refused on localhost:8080
+```
+**Solution**: Start Firestore emulator: `gcloud emulators firestore start --host-port=localhost:8080`
 
-## Code Review
+### Import Errors
+```
+ModuleNotFoundError: No module named 'src'
+```
+**Solution**: Run pytest from project root, activate venv
 
-All PRs require:
-- ✅ 1+ approval
-- ✅ All CI checks passing
-- ✅ No debug code
-- ✅ No commented code
-- ✅ Tests included
-- ✅ Documentation updated
-- ✅ Clean commit history
+### Port Already in Use
+```
+Error: Address already in use
+```
+**Solution**: Kill existing process: `lsof -ti:8000 | xargs kill -9`
 
-Use the PR template in `.github/pull_request_template.md`
-
-## Success Metrics
-
-Each sprint UAT must achieve:
-- **Test pass rate:** ≥ 95%
-- **Code coverage:** ≥ 80%
-- **Performance:** All endpoints < 1s
-- **Security:** No critical vulnerabilities
-- **Documentation:** All features documented
-
-## Resources
-
-### Documentation
-- [Quick Start](docs/QUICK_START.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Testing Strategy](docs/TESTING_STRATEGY.md)
-- [Development Discipline](docs/DEVELOPMENT_DISCIPLINE.md)
-- [Functional Spec](docs/weighin_sprint_functional_spec.md)
-- [Architecture](docs/architecture_gcp.md)
-
-### Tools
-- [Jest](https://jestjs.io/) - Unit/integration testing
-- [Playwright](https://playwright.dev/) - E2E testing
-- [ESLint](https://eslint.org/) - Linting
-- [Prettier](https://prettier.io/) - Formatting
+See **[tests/README.md](tests/README.md)** for more troubleshooting.
 
 ## Contributing
 
-1. Read [Development Discipline](docs/DEVELOPMENT_DISCIPLINE.md)
-2. Install git hooks: `npm run hooks:install`
-3. Create feature/fix branch (not explore)
-4. Write tests first (TDD)
-5. Implement cleanly
-6. Run quality checks: `npm run pre-push`
-7. Open PR with clear description
-8. Address review feedback
-9. Merge after approval
+1. Read the functional spec and implementation docs
+2. Create feature/fix branch
+3. Write tests first (TDD approach)
+4. Implement cleanly
+5. Run quality checks: `./infrastructure/scripts/preflight-check.sh local`
+6. Open PR with clear description
+7. Address review feedback
 
 ## License
 
@@ -400,7 +345,7 @@ Private project - All rights reserved
 
 ## Contact
 
-For questions about the development process:
+For questions:
 - Review documentation in `docs/`
-- Check UAT README files in `tests/uat/sprint-{N}/`
+- Check test examples in `tests/`
 - Consult the roadmap for sprint context
