@@ -1,204 +1,383 @@
-# Tests Directory
+# Testing Guide — Weigh-In Sprint
 
-This directory contains **all testing code** for the Weigh-In Sprint project.
-
-**Key Principle:** Testing code is completely separate from system code (`src/`).
-
-## Structure
-
-```
-tests/
-├── unit/              # Unit tests for individual functions/components
-├── integration/       # Integration tests for API endpoints and services
-├── e2e/              # End-to-end tests for complete user flows
-├── uat/              # User Acceptance Tests for sprint deliverables
-├── load/             # Load and performance tests
-├── security/         # Security and vulnerability tests
-├── fixtures/         # Test data (JSON files)
-├── helpers/          # Test utilities and setup functions
-└── mocks/            # Mock implementations of external services
-```
+This directory contains all tests for the Weigh-In Sprint project, organized by environment and test type for clarity and ease of use.
 
 ## Quick Start
 
-### Run All Unit Tests
+### Local Tests (Mocked Firebase)
 ```bash
-npm run test:unit
+# Start Firestore emulator in separate terminal
+gcloud emulators firestore start --host-port=localhost:8080
+
+# Run all local tests
+cd tests/local
+./run_local_tests.sh
+
+# Run specific test types
+./run_local_tests.sh unit
+./run_local_tests.sh integration
 ```
 
-### Run All Integration Tests
+### Staging Tests
 ```bash
-npm run test:integration
+export STAGING_URL="https://weighin-link-staging-xyz.run.app"
+cd tests/staging
+./run_staging_tests.sh
+
+# Run specific test types
+./run_staging_tests.sh backend
+./run_staging_tests.sh e2e
 ```
 
-### Run All E2E Tests
+### Production Smoke Tests
 ```bash
-npm run test:e2e
+export PRODUCTION_URL="https://weighin.link"
+cd tests/production
+./run_production_tests.sh
 ```
 
-### Run UAT for Specific Sprint
-```bash
-cd tests/uat/sprint-1
-./run-all.sh
+## Directory Structure
+
 ```
-
-## Documentation
-
-- **Testing Strategy:** See `docs/TESTING_STRATEGY.md`
-- **Roadmap:** See `docs/ROADMAP.md`
-- **UAT Details:** See `tests/uat/sprint-{N}/README.md`
+tests/
+├── local/                          # Local tests with mocked Firebase
+│   ├── backend/
+│   │   ├── unit/                   # Unit tests (isolated, fast)
+│   │   │   ├── test_auth.py
+│   │   │   ├── test_sprint_models.py
+│   │   │   ├── test_sprint_service.py
+│   │   │   └── test_lifecycle_service.py
+│   │   └── integration/            # Integration tests (with emulator)
+│   │       └── test_api_endpoints.py
+│   ├── frontend/                   # Frontend tests (future)
+│   │   └── unit/
+│   └── run_local_tests.sh          # Local test runner
+│
+├── staging/                        # Staging environment tests
+│   ├── backend/                    # API tests
+│   │   ├── test_api_health.py
+│   │   ├── test_auth_tokens.py
+│   │   └── test_sprint_crud.py
+│   ├── integration/                # Integration tests
+│   ├── e2e/                        # End-to-end browser tests
+│   │   ├── test_sprint_creation.py
+│   │   ├── test_admin_access.py
+│   │   └── conftest.py
+│   └── run_staging_tests.sh        # Staging test runner
+│
+├── production/                     # Production smoke tests
+│   ├── test_health_check.py
+│   └── run_production_tests.sh
+│
+├── uat/                            # Manual UAT documentation
+│   ├── sprint_1_acceptance.md
+│   └── sprint_2_acceptance.md
+│
+├── fixtures/                       # Shared test data
+│   ├── sprints.json
+│   ├── participants.json
+│   └── topics.json
+│
+└── helpers/                        # Shared test utilities
+    ├── firebase_mock.py
+    ├── api_client.py
+    └── assertions.py
+```
 
 ## Test Types
 
-### Unit Tests (`unit/`)
-- Test individual functions and components in isolation
-- Fast execution (< 100ms per test)
-- High coverage target (≥ 80%)
-- Framework: Jest (backend), Vitest (frontend)
+### Local Tests (`tests/local/`)
+- **Purpose**: Fast feedback during development
+- **Environment**: Firestore emulator (localhost:8080)
+- **Framework**: pytest
+- **Speed**: Fast (< 1s per test)
+- **Coverage**: Unit and integration tests
 
-### Integration Tests (`integration/`)
-- Test interactions between components
-- Database and API integration
-- Medium execution time (< 1s per test)
-- Framework: Jest + Supertest
+**Unit Tests** (`local/backend/unit/`)
+- Test individual functions and classes in isolation
+- Mock external dependencies
+- No database required
+- Examples: auth service, data models, business logic
 
-### E2E Tests (`e2e/`)
-- Test complete user flows through UI
-- Browser automation
-- Slower execution (< 30s per test)
-- Framework: Playwright
+**Integration Tests** (`local/backend/integration/`)
+- Test API endpoints with Firestore emulator
+- Verify database interactions
+- Test complete request/response cycles
 
-### UAT Tests (`uat/`)
-- Validate sprint deliverables
-- End-of-sprint acceptance testing
-- Mixed frameworks
-- Generates artifacts (videos, screenshots, reports)
+### Staging Tests (`tests/staging/`)
+- **Purpose**: Validate deployments before production
+- **Environment**: Staging Cloud Run instance
+- **Framework**: pytest + Playwright
+- **Speed**: Medium (1-10s per test)
+- **Coverage**: API, integration, and E2E tests
 
-### Load Tests (`load/`)
-- Performance and scalability testing
-- Concurrent user simulation
-- Framework: Artillery or k6
+**Backend Tests** (`staging/backend/`)
+- API health checks
+- Authentication flows
+- CRUD operations
+- Validates against real staging environment
 
-### Security Tests (`security/`)
-- Vulnerability scanning
-- Penetration testing
-- Framework: OWASP ZAP, npm audit
+**E2E Tests** (`staging/e2e/`)
+- Browser automation with Playwright
+- Complete user flows (sprint creation, admin access)
+- Visual regression testing
+- Run with `--headed` flag to see browser
 
-## Test Data
+### Production Tests (`tests/production/`)
+- **Purpose**: Verify production is operational
+- **Environment**: Production Cloud Run instance
+- **Framework**: pytest
+- **Speed**: Fast (< 5s per test)
+- **Coverage**: Non-destructive smoke tests only
 
-### Fixtures (`fixtures/`)
-Predefined test data in JSON format:
-- `sprints.json` - Sample sprint data
-- `participants.json` - Sample participant data
-- `topics.json` - Sample topic data
+**Smoke Tests**
+- Health endpoint checks
+- Homepage loads
+- Critical paths accessible
+- No data modification
 
-### Helpers (`helpers/`)
-Reusable test utilities:
-- `database.js` - Database setup/teardown
-- `api-client.js` - API request helpers
-- `auth.js` - Authentication helpers
-- `assertions.js` - Custom assertions
+### UAT (`tests/uat/`)
+- **Purpose**: Manual acceptance testing documentation
+- **Format**: Markdown checklists
+- **Usage**: Sprint completion validation
 
-### Mocks (`mocks/`)
-Mock implementations of external services:
-- `vertex-ai.js` - Mock LLM service
-- `email-service.js` - Mock email sending
-- `cloud-storage.js` - Mock file storage
+## Environment Setup
+
+### Prerequisites
+```bash
+# Python dependencies
+pip install pytest pytest-playwright requests google-cloud-firestore
+
+# Playwright browsers (for E2E tests)
+playwright install
+```
+
+### Environment Variables
+
+**Local Testing:**
+```bash
+export FIRESTORE_EMULATOR_HOST="localhost:8080"
+export GCP_PROJECT_ID="weighin-link-test"
+export ENVIRONMENT="test"
+```
+
+**Staging Testing:**
+```bash
+export STAGING_URL="https://weighin-link-staging-xyz.run.app"
+export GCP_PROJECT_ID="weighin-link-staging"
+```
+
+**Production Testing:**
+```bash
+export PRODUCTION_URL="https://weighin.link"
+export GCP_PROJECT_ID="weighin-link-prod"
+```
 
 ## Running Tests
 
-### Local Development
+### By Environment
+
+**Local (with emulator):**
 ```bash
-# Install dependencies
-npm install
+# Terminal 1: Start emulator
+gcloud emulators firestore start --host-port=localhost:8080
 
-# Run specific test file
-npm test tests/unit/backend/services/pseudonym-generator.test.js
-
-# Run tests in watch mode
-npm run test:unit -- --watch
-
-# Run with coverage
-npm run test:unit -- --coverage
+# Terminal 2: Run tests
+cd tests/local
+./run_local_tests.sh
 ```
 
-### CI/CD
-Tests run automatically on:
-- Every push to main branch
-- Every pull request
-- Nightly builds
+**Staging:**
+```bash
+export STAGING_URL="https://weighin-link-staging-xyz.run.app"
+cd tests/staging
+./run_staging_tests.sh
+```
 
-See `.github/workflows/test.yml` for CI configuration.
+**Production:**
+```bash
+export PRODUCTION_URL="https://weighin.link"
+cd tests/production
+./run_production_tests.sh
+```
 
-## Coverage Requirements
+### By Test Type
+
+**All unit tests:**
+```bash
+pytest tests/local/backend/unit/ -v
+```
+
+**All backend API tests:**
+```bash
+export STAGING_URL="https://..."
+pytest tests/staging/backend/ -v
+```
+
+**All E2E tests:**
+```bash
+export STAGING_URL="https://..."
+pytest tests/staging/e2e/ -v --headed
+```
+
+**Specific test file:**
+```bash
+pytest tests/local/backend/unit/test_auth.py -v
+```
+
+**Specific test function:**
+```bash
+pytest tests/local/backend/unit/test_auth.py::TestAuthService::test_generate_admin_token -v
+```
+
+### With Coverage
+
+```bash
+pytest tests/local/backend/ --cov=src/backend --cov-report=html
+```
+
+## Firebase Emulator Setup
+
+The Firestore emulator is required for local testing.
+
+**Start emulator:**
+```bash
+gcloud emulators firestore start --host-port=localhost:8080
+```
+
+**Verify emulator is running:**
+```bash
+nc -z localhost 8080 && echo "Emulator running" || echo "Emulator not running"
+```
+
+**Environment variable:**
+```bash
+export FIRESTORE_EMULATOR_HOST="localhost:8080"
+```
+
+The emulator provides:
+- Isolated test database
+- No cost for operations
+- Fast reset between tests
+- No production data risk
+
+## Test Fixtures
+
+Shared test data is in `tests/fixtures/`:
+
+**sprints.json** - Sample sprint data
+**participants.json** - Sample participant data
+**topics.json** - Sample topic data
+
+Load fixtures in tests:
+```python
+import json
+from pathlib import Path
+
+def load_fixture(name):
+    fixture_path = Path(__file__).parent.parent / "fixtures" / f"{name}.json"
+    return json.loads(fixture_path.read_text())
+
+# Usage
+sprint_data = load_fixture("sprints")
+```
+
+## Test Helpers
+
+Shared utilities in `tests/helpers/`:
+
+**firebase_mock.py** - Firebase emulator helpers
+**api_client.py** - HTTP request helpers
+**assertions.py** - Custom assertions
+
+Example:
+```python
+from tests.helpers.api_client import create_sprint, get_sprint
+
+sprint = create_sprint(title="Test Sprint")
+retrieved = get_sprint(sprint["sprint_id"])
+```
+
+## Troubleshooting
+
+### Emulator Not Running
+```
+Error: Connection refused on localhost:8080
+```
+**Solution**: Start the Firestore emulator in a separate terminal
+
+### Import Errors
+```
+ModuleNotFoundError: No module named 'src'
+```
+**Solution**: Run pytest from project root, not from tests/ directory
+
+### E2E Tests Fail
+```
+playwright._impl._api_types.Error: Browser closed
+```
+**Solution**: Install Playwright browsers: `playwright install`
+
+### Staging URL Not Set
+```
+ERROR: STAGING_URL environment variable is required
+```
+**Solution**: Export the staging URL before running tests
+
+### Permission Denied
+```
+Permission denied: ./run_local_tests.sh
+```
+**Solution**: Make script executable: `chmod +x tests/local/run_local_tests.sh`
+
+## CI/CD Integration
+
+Tests run automatically in GitHub Actions:
+
+**On Pull Request:**
+- Local unit tests
+- Local integration tests
+- Linting and formatting
+
+**On Merge to Main:**
+- Deploy to staging
+- Run staging tests
+- Manual approval for production
+
+**On Production Deploy:**
+- Run production smoke tests
+- Alert on failures
+
+See `.github/workflows/` for configuration.
+
+## Best Practices
+
+1. **Test Independence**: Each test should run independently
+2. **Fast Feedback**: Unit tests should be < 100ms
+3. **Clear Names**: Test names should describe what they test
+4. **Arrange-Act-Assert**: Structure tests clearly
+5. **Minimal Mocking**: Use real emulator when possible
+6. **Clean Up**: Always clean up test data
+7. **Environment Isolation**: Never test against production data
+
+## Coverage Goals
 
 | Test Type | Minimum | Target |
 |-----------|---------|--------|
 | Unit | 70% | 80% |
 | Integration | 60% | 70% |
-| E2E | Critical paths | All flows |
+| E2E | Critical paths | All user flows |
 
-## Best Practices
+## Related Documentation
 
-1. **Test Independence** - Each test runs independently
-2. **Deterministic** - Tests produce same results every time
-3. **Fast** - Unit tests < 100ms, integration < 1s
-4. **Meaningful** - Clear assertions and error messages
-5. **Organized** - Group related tests with describe blocks
+- **Functional Spec**: `docs/specs/weighin_sprint_functional_spec.md`
+- **Implementation**: `docs/SPRINT_1_IMPLEMENTATION.md`, `docs/SPRINT_2_IMPLEMENTATION.md`
+- **Deployment**: `docs/deployment/V2/`
+- **Architecture**: `docs/specs/architecture_gcp.md`
 
-## Troubleshooting
+## Questions?
 
-### Tests Failing
-1. Check test logs for error details
-2. Verify environment variables in `.env.test`
-3. Ensure database is running and clean
-4. Check for test isolation issues
-
-### Slow Tests
-1. Run tests in parallel
-2. Use `test.only` during development
-3. Optimize database seeding
-4. Mock external services
-
-### Coverage Issues
-1. Review coverage report (HTML)
-2. Add tests for uncovered code
-3. Remove dead code if applicable
-
-## Contributing
-
-When adding new features:
-1. Write unit tests first (TDD)
-2. Add integration tests for API endpoints
-3. Add E2E tests for user flows
-4. Update UAT tests for sprint deliverables
-5. Ensure coverage meets minimum requirements
-
-## UAT Process
-
-Each sprint ends with a UAT session:
-
-1. **Pre-Session**
-   - All tests passing in CI/CD
-   - Test artifacts generated
-   - UAT environment deployed
-
-2. **During Session**
-   - Live test execution demonstration
-   - Review logs and output
-   - Inspect artifacts
-   - Verify acceptance criteria
-
-3. **Post-Session**
-   - Document issues
-   - Sign-off or schedule fixes
-   - Archive artifacts
-
-See individual sprint UAT README files for details.
-
-## Resources
-
-- [Jest Documentation](https://jestjs.io/)
-- [Playwright Documentation](https://playwright.dev/)
-- [Testing Best Practices](https://testingjavascript.com/)
-- [Project Testing Strategy](../docs/TESTING_STRATEGY.md)
+For test-related questions:
+1. Check this README
+2. Review test examples in `tests/local/backend/unit/`
+3. Check implementation docs in `docs/`

@@ -6,3 +6,7 @@ playwright==1.40.0
 pytest-playwright==0.4.3
 httpx==0.25.0
 ruff==0.1.0
+mypy==1.7.0
+bandit==1.7.5
+pip-audit==2.6.1
+pytest-mock==3.12.0

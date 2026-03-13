@@ -73,6 +73,9 @@ notes.txt
 # Archive folder (old specs and drafts)
 archive/
 
+# Quarantine folder (outdated files)
+_quarantine/
+
 # Git hooks (installed locally, not committed)
 .git-hooks/.installed
 
