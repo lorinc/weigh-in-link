@@ -58,6 +58,7 @@ class SprintService:
             'support_budget': sprint_data.support_budget,
             'email_verification_required': sprint_data.email_verification_required,
             'admin_token_hash': admin_token_hash,
+            'state': 'scheduled',
             'is_archived': False,
             'created_at': now,
             'updated_at': now

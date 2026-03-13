@@ -1,0 +1,268 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Sprint - {{ sprint.title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+    <div class="bg-white rounded-lg shadow-md p-8">
+        <div class="mb-6">
+            <a href="/sprint/{{ sprint_id }}/admin/{{ admin_token }}" class="text-primary hover:underline text-sm">
+                ← Back to Dashboard
+            </a>
+        </div>
+
+        <h2 class="text-3xl font-bold text-gray-900 mb-2">Edit Sprint</h2>
+        <p class="text-gray-600 mb-8">Modify sprint settings before the start date.</p>
+
+        {% if not can_edit %}
+        <div class="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg mb-6">
+            <p class="font-medium">⚠️ Sprint has started</p>
+            <p class="text-sm mt-1">Settings are locked once the sprint becomes active. You can no longer edit this sprint.</p>
+        </div>
+        {% endif %}
+
+        <form id="editForm" class="space-y-6">
+            <!-- Sprint Title -->
+            <div>
+                <label for="title" class="block text-sm font-medium text-gray-700 mb-2">
+                    Sprint Title <span class="text-red-500">*</span>
+                </label>
+                <input 
+                    type="text" 
+                    id="title" 
+                    name="title" 
+                    maxlength="100"
+                    value="{{ sprint.title }}"
+                    required
+                    {% if not can_edit %}disabled{% endif %}
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent {% if not can_edit %}bg-gray-100{% endif %}"
+                >
+                <div class="mt-1 flex justify-between">
+                    <span class="text-xs text-gray-500">Short name for your sprint</span>
+                    <span id="titleCounter" class="text-xs text-gray-500">{{ sprint.title|length }}/100</span>
+                </div>
+            </div>
+
+            <!-- Welcome Message -->
+            <div>
+                <label for="welcome_message" class="block text-sm font-medium text-gray-700 mb-2">
+                    Welcome Message <span class="text-red-500">*</span>
+                </label>
+                <textarea 
+                    id="welcome_message" 
+                    name="welcome_message" 
+                    rows="4"
+                    maxlength="500"
+                    required
+                    {% if not can_edit %}disabled{% endif %}
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent {% if not can_edit %}bg-gray-100{% endif %}"
+                >{{ sprint.welcome_message }}</textarea>
+                <div class="mt-1 flex justify-between">
+                    <span class="text-xs text-gray-500">Brief intro explaining the purpose</span>
+                    <span id="welcomeCounter" class="text-xs text-gray-500">{{ sprint.welcome_message|length }}/500</span>
+                </div>
+            </div>
+
+            <!-- Date Range -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label for="starts_at" class="block text-sm font-medium text-gray-700 mb-2">
+                        Start Date & Time <span class="text-red-500">*</span>
+                    </label>
+                    <input 
+                        type="datetime-local" 
+                        id="starts_at" 
+                        name="starts_at" 
+                        value="{{ sprint.starts_at_local }}"
+                        required
+                        {% if not can_edit %}disabled{% endif %}
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent {% if not can_edit %}bg-gray-100{% endif %}"
+                    >
+                </div>
+                <div>
+                    <label for="ends_at" class="block text-sm font-medium text-gray-700 mb-2">
+                        End Date & Time <span class="text-red-500">*</span>
+                    </label>
+                    <input 
+                        type="datetime-local" 
+                        id="ends_at" 
+                        name="ends_at" 
+                        value="{{ sprint.ends_at_local }}"
+                        required
+                        {% if not can_edit %}disabled{% endif %}
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent {% if not can_edit %}bg-gray-100{% endif %}"
+                    >
+                </div>
+            </div>
+            <div id="dateError" class="hidden text-sm text-red-600 mt-1"></div>
+
+            <!-- Support Budget -->
+            <div>
+                <label for="support_budget" class="block text-sm font-medium text-gray-700 mb-2">
+                    Support Budget per Participant
+                </label>
+                <input 
+                    type="number" 
+                    id="support_budget" 
+                    name="support_budget" 
+                    min="1" 
+                    max="10" 
+                    value="{{ sprint.support_budget }}"
+                    {% if not can_edit %}disabled{% endif %}
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent {% if not can_edit %}bg-gray-100{% endif %}"
+                >
+                <p class="mt-1 text-xs text-gray-500">Number of supports each participant can allocate (1-10)</p>
+            </div>
+
+            <!-- Email Verification -->
+            <div class="flex items-start">
+                <div class="flex items-center h-5">
+                    <input 
+                        type="checkbox" 
+                        id="email_verification_required" 
+                        name="email_verification_required"
+                        {% if sprint.email_verification_required %}checked{% endif %}
+                        {% if not can_edit %}disabled{% endif %}
+                        class="w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary"
+                    >
+                </div>
+                <div class="ml-3">
+                    <label for="email_verification_required" class="text-sm font-medium text-gray-700">
+                        Require email verification
+                    </label>
+                    <p class="text-xs text-gray-500">Participants must verify their email before participating</p>
+                </div>
+            </div>
+
+            <!-- Submit Button -->
+            {% if can_edit %}
+            <div class="pt-4 flex gap-4">
+                <button 
+                    type="submit" 
+                    id="submitBtn"
+                    class="flex-1 bg-primary text-white py-3 px-6 rounded-lg font-semibold hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors"
+                >
+                    Save Changes
+                </button>
+                <a 
+                    href="/sprint/{{ sprint_id }}/admin/{{ admin_token }}"
+                    class="flex-1 bg-gray-100 text-gray-700 text-center py-3 px-6 rounded-lg font-semibold hover:bg-gray-200 transition-colors"
+                >
+                    Cancel
+                </a>
+            </div>
+            {% endif %}
+
+            <!-- Success/Error Messages -->
+            <div id="successMessage" class="hidden bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg"></div>
+            <div id="errorMessage" class="hidden bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg"></div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const canEdit = {{ 'true' if can_edit else 'false' }};
+    if (!canEdit) return;
+
+    const form = document.getElementById('editForm');
+    const titleInput = document.getElementById('title');
+    const welcomeInput = document.getElementById('welcome_message');
+    const startsAtInput = document.getElementById('starts_at');
+    const endsAtInput = document.getElementById('ends_at');
+    const submitBtn = document.getElementById('submitBtn');
+    const errorMessage = document.getElementById('errorMessage');
+    const successMessage = document.getElementById('successMessage');
+    const dateError = document.getElementById('dateError');
+
+    const titleCounter = document.getElementById('titleCounter');
+    const welcomeCounter = document.getElementById('welcomeCounter');
+
+    titleInput.addEventListener('input', function() {
+        titleCounter.textContent = `${this.value.length}/100`;
+    });
+
+    welcomeInput.addEventListener('input', function() {
+        welcomeCounter.textContent = `${this.value.length}/500`;
+    });
+
+    function validateDates() {
+        const startDate = new Date(startsAtInput.value);
+        const endDate = new Date(endsAtInput.value);
+        const now = new Date();
+
+        if (startsAtInput.value && startDate < now) {
+            dateError.textContent = 'Start date must be in the future or now';
+            dateError.classList.remove('hidden');
+            return false;
+        }
+
+        if (startsAtInput.value && endsAtInput.value && endDate <= startDate) {
+            dateError.textContent = 'End date must be after start date';
+            dateError.classList.remove('hidden');
+            return false;
+        }
+
+        dateError.classList.add('hidden');
+        return true;
+    }
+
+    startsAtInput.addEventListener('change', validateDates);
+    endsAtInput.addEventListener('change', validateDates);
+
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        if (!validateDates()) {
+            return;
+        }
+
+        errorMessage.classList.add('hidden');
+        successMessage.classList.add('hidden');
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Saving...';
+
+        const formData = {
+            title: titleInput.value.trim(),
+            welcome_message: welcomeInput.value.trim(),
+            starts_at: new Date(startsAtInput.value).toISOString(),
+            ends_at: new Date(endsAtInput.value).toISOString(),
+            support_budget: parseInt(document.getElementById('support_budget').value),
+            email_verification_required: document.getElementById('email_verification_required').checked,
+            admin_token: "{{ admin_token }}"
+        };
+
+        try {
+            const response = await fetch('/api/v1/sprints/{{ sprint_id }}', {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(formData)
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.detail || 'Failed to update sprint');
+            }
+
+            successMessage.textContent = 'Sprint updated successfully!';
+            successMessage.classList.remove('hidden');
+            
+            setTimeout(() => {
+                window.location.href = '/sprint/{{ sprint_id }}/admin/{{ admin_token }}';
+            }, 1500);
+
+        } catch (error) {
+            errorMessage.textContent = error.message;
+            errorMessage.classList.remove('hidden');
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Save Changes';
+        }
+    });
+});
+</script>
+{% endblock %}
