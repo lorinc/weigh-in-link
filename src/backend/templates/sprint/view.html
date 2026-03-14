@@ -287,8 +287,16 @@ function showIdentificationModal() {
 }
 
 function showCreateTopicModal() {
+    // Double-check session token exists before showing modal
+    if (!sessionToken) {
+        console.error('Attempted to show topic creation modal without session token');
+        showIdentificationModal();
+        return;
+    }
+    
     document.getElementById('createTopicModal').classList.remove('hidden');
     document.getElementById('topicText').value = '';
+    document.getElementById('createTopicError').classList.add('hidden');
     updateCharacterCount();
 }
 
@@ -371,6 +379,14 @@ function updateCharacterCount() {
 
 async function handleCreateTopic(e) {
     e.preventDefault();
+    
+    // Validate session token exists
+    if (!sessionToken) {
+        document.getElementById('createTopicModal').classList.add('hidden');
+        showIdentificationModal();
+        return;
+    }
+    
     const text = document.getElementById('topicText').value;
     
     try {
