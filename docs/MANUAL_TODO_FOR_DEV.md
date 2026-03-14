@@ -1,0 +1,8 @@
+- [X] make sure, in a sprint, no two people get the same pseudoname
+- [ ] fix the start/end date UX, sprints start immediately, end at the end of the day, options: 3 days, 1 or 2 weeks
+- [ ] no need for separate "sprint created" and "sprint admin" pages
+- [ ] Fingerprint: System data (OS, hardware info), IP address, Screen resolution, Timezone
+- [ ] have a dev dashboard to see all sprints and their stats, with an option to send an email to individual sprint creators
+- [ ] have a database cleanup feature on the dev dashboard
+- [ ] ability to run the service in verbose mode, where all events are logged to the console
+- [ ] ability to iterate on issues locally, find root causes, try fixes, before deploying them to staging or production (this requires firestore mocking)
