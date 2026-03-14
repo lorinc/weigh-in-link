@@ -146,7 +146,38 @@
 - Per-topic cap enforcement (max 2)
 - Participant note creation and editing
 - Creator note functionality
-- Participant dashboard
+- Support token counter UI
+
+**UX Specifications:**
+
+**Support System:**
+- Full support budget allocated on participant identification (e.g., 5 supports available immediately)
+- Support movement: Remove from one topic, then add to another (two separate actions)
+- Support UI: 👍 thumbs-up emoji icons (2 slots per topic)
+  - First slot always visible
+  - Second slot appears after first support added (if user has tokens)
+  - Grayed out when user has no remaining tokens
+  - Mouseover/click on grayed icon shows "Free up tokens to assign them elsewhere"
+- "Supports remaining: X of Y" displayed as floating pill (positioned to avoid mobile keyboard)
+
+**Notes System:**
+- "Comments" button on each topic opens full-page modal
+- Modal displays:
+  - Topic text at top
+  - Creator note pinned at top (if exists, no collapse needed)
+  - Participant notes in random order (to silence "loudest voice")
+  - Text area at bottom for user's own note (300 char limit)
+- Note editing:
+  - No existing note: Empty text area with up arrow (send) icon
+  - Existing note: Pre-filled text area with pencil icon
+  - Click up arrow/pencil → saves and closes modal
+  - Close without saving → text persists in session memory
+  - Leave page → unsaved text lost
+  - Return to topic → unsaved text restored from session
+- No separate "add note" button - integrated into comments modal
+
+**Topic Display:**
+- Topics without supports displayed in random order (to reduce bias toward early/loud voices)
 
 **Estimated Tests:** 55 tests
 

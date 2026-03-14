@@ -19,6 +19,23 @@ from .topic import (
     TopicDuplicateCheckResponse,
     CharacterCountResponse
 )
+from .support import (
+    SupportAdd,
+    SupportRemove,
+    SupportAllocationResponse,
+    SupportBudgetResponse,
+    ParticipantSupportAllocation,
+    ParticipantSupportsResponse
+)
+from .note import (
+    NoteCreate,
+    NoteUpdate,
+    ParticipantNoteResponse,
+    CreatorNoteResponse,
+    TopicNotesResponse,
+    NoteDraftSave,
+    NoteDraftResponse
+)
 
 __all__ = [
     'SprintCreate',
@@ -39,4 +56,17 @@ __all__ = [
     'TopicSimilarityResponse',
     'TopicDuplicateCheckResponse',
     'CharacterCountResponse',
+    'SupportAdd',
+    'SupportRemove',
+    'SupportAllocationResponse',
+    'SupportBudgetResponse',
+    'ParticipantSupportAllocation',
+    'ParticipantSupportsResponse',
+    'NoteCreate',
+    'NoteUpdate',
+    'ParticipantNoteResponse',
+    'CreatorNoteResponse',
+    'TopicNotesResponse',
+    'NoteDraftSave',
+    'NoteDraftResponse',
 ]

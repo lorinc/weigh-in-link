@@ -18,6 +18,8 @@ from services.lifecycle_service import LifecycleService
 from routes.sprint_routes import router as sprint_router
 from routes.participant_routes import router as participant_router
 from routes.topic_routes import router as topic_router
+from routes.support_routes import router as support_router
+from routes.note_routes import router as note_router
 
 app = FastAPI(
     title="Weigh-In Sprint API",
@@ -43,6 +45,8 @@ lifecycle_service = LifecycleService(db)
 app.include_router(sprint_router)
 app.include_router(participant_router)
 app.include_router(topic_router)
+app.include_router(support_router)
+app.include_router(note_router)
 
 
 @app.get("/health")

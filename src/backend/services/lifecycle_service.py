@@ -20,6 +20,23 @@ class LifecycleService:
         else:
             return "closed"
     
+    def is_sprint_active(self, sprint_data: dict) -> bool:
+        """Check if a sprint is currently active."""
+        starts_at = sprint_data.get('starts_at')
+        ends_at = sprint_data.get('ends_at')
+        
+        if not starts_at or not ends_at:
+            return False
+        
+        # Handle timezone-naive datetimes (from tests)
+        if starts_at.tzinfo is None:
+            starts_at = starts_at.replace(tzinfo=timezone.utc)
+        if ends_at.tzinfo is None:
+            ends_at = ends_at.replace(tzinfo=timezone.utc)
+        
+        state = self.get_sprint_state(starts_at, ends_at)
+        return state == "active"
+    
     def check_and_update_sprint_states(self) -> Dict[str, int]:
         """
         Check all sprints and update their states if needed.

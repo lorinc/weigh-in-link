@@ -34,6 +34,7 @@
 **Functions:**
 - `update_sprint_states()` - Check and update all sprint states based on current time
 - `get_sprint_state()` - Determine current state of a sprint
+- `is_sprint_active()` - Check if a sprint is currently active
 - `can_edit_sprint()` - Check if sprint can be edited (before start date)
 
 ### Participant Service
@@ -123,6 +124,42 @@
 - 476-500: "Too much" (orange)
 - 500+: "Cannot write more" (blocked)
 
+### Support Service
+**File:** `src/backend/services/support_service.py`
+
+**Purpose:** Support allocation, budget tracking, and validation
+
+**Functions:**
+- `get_support_budget()` - Get participant's support budget (total, allocated, remaining)
+- `add_support()` - Add supports to a topic (validates budget and per-topic cap)
+- `remove_support()` - Remove supports from a topic
+- `get_participant_allocations()` - Get all support allocations for a participant
+
+**Validation:**
+- Per-topic cap: Maximum 2 supports per topic
+- Budget enforcement: Default 5 supports per participant
+- Sprint must be active for add/remove operations
+- Cannot support archived or removed topics
+
+### Note Service
+**File:** `src/backend/services/note_service.py`
+
+**Purpose:** Participant and creator notes on topics
+
+**Functions:**
+- `create_participant_note()` - Create participant note (one per topic)
+- `update_participant_note()` - Update participant's note
+- `create_creator_note()` - Create creator note (admin)
+- `update_creator_note()` - Update creator note
+- `get_topic_notes()` - Get all notes for a topic (creator notes pinned, participant notes randomized)
+
+**Validation:**
+- Note length: Maximum 300 characters
+- One participant note per topic
+- Sprint must be active for participant notes
+- Creator can add notes even after sprint closes
+- Removed notes excluded from listing
+
 ## Backend Routes
 
 ### Sprint Routes
@@ -160,6 +197,36 @@
 - `POST /api/v1/sprints/{sprint_id}/topics/check-duplicates` - Check for duplicates
 - `GET /api/v1/sprints/{sprint_id}/topics/character-count` - Character count feedback
 - `GET /api/v1/sprints/{sprint_id}/topics/{topic_id}` - Get single topic
+
+### Support Routes
+**File:** `src/backend/routes/support_routes.py`
+
+**Purpose:** Support allocation and budget management
+
+**Endpoints:**
+- `GET /api/v1/sprints/{sprint_id}/supports/budget` - Get support budget
+- `POST /api/v1/sprints/{sprint_id}/topics/{topic_id}/supports` - Add supports to topic
+- `DELETE /api/v1/sprints/{sprint_id}/topics/{topic_id}/supports` - Remove supports from topic
+- `GET /api/v1/sprints/{sprint_id}/supports/my-allocations` - Get participant's allocations
+
+**Authentication:** Requires participant session token
+
+### Note Routes
+**File:** `src/backend/routes/note_routes.py`
+
+**Purpose:** Participant and creator notes on topics
+
+**Endpoints:**
+- `POST /api/v1/sprints/{sprint_id}/topics/{topic_id}/notes` - Create participant note
+- `PUT /api/v1/sprints/{sprint_id}/topics/{topic_id}/notes` - Update participant note
+- `GET /api/v1/sprints/{sprint_id}/topics/{topic_id}/notes` - Get all notes for topic (public)
+- `POST /api/v1/sprints/{sprint_id}/topics/{topic_id}/creator-notes` - Create creator note
+- `PUT /api/v1/sprints/{sprint_id}/topics/{topic_id}/creator-notes/{note_id}` - Update creator note
+
+**Authentication:** 
+- Participant notes: Requires participant session token
+- Creator notes: Admin token (TODO)
+- Get notes: Public endpoint
 
 ## Backend Models
 
@@ -199,6 +266,33 @@
 - `CharacterCountResponse` - Character count feedback
 - `DuplicateCheckRequest` - Duplicate detection request
 - `DuplicateCheckResponse` - Similar topics response
+
+### Support Models
+**File:** `src/backend/models/support.py`
+
+**Purpose:** Pydantic models for support allocation validation
+
+**Models:**
+- `SupportAdd` - Add supports request (1-2 supports)
+- `SupportRemove` - Remove supports request (1-2 supports)
+- `SupportAllocationResponse` - Support allocation response
+- `SupportBudgetResponse` - Budget information (total, allocated, remaining)
+- `ParticipantSupportAllocation` - Single allocation record
+- `ParticipantSupportsResponse` - All allocations for participant
+
+### Note Models
+**File:** `src/backend/models/note.py`
+
+**Purpose:** Pydantic models for note validation
+
+**Models:**
+- `NoteCreate` - Create note request (max 300 chars)
+- `NoteUpdate` - Update note request (max 300 chars)
+- `ParticipantNoteResponse` - Participant note response
+- `CreatorNoteResponse` - Creator note response
+- `TopicNotesResponse` - All notes for a topic
+- `NoteDraftSave` - Save draft to session (TODO)
+- `NoteDraftResponse` - Draft note response (TODO)
 
 ## Templates
 
