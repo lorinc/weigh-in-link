@@ -57,6 +57,39 @@ async def home(request: Request):
     return templates.TemplateResponse("sprint/create.html", {"request": request})
 
 
+@router.get("/sprint/{sprint_id}", response_class=HTMLResponse)
+async def sprint_view(request: Request, sprint_id: str):
+    """Render participant/visitor view of sprint."""
+    db = firestore.Client()
+    sprint_ref = db.collection("sprints").document(sprint_id)
+    sprint_doc = sprint_ref.get()
+    
+    if not sprint_doc.exists:
+        raise HTTPException(status_code=404, detail="Sprint not found")
+    
+    sprint_data = sprint_doc.to_dict()
+    
+    starts_at = sprint_data["starts_at"]
+    ends_at = sprint_data["ends_at"]
+    sprint_state = get_sprint_state(starts_at, ends_at)
+    time_remaining = calculate_time_remaining(ends_at)
+    
+    participants_count = len(list(sprint_ref.collection("participants").stream()))
+    topics_count = len(list(sprint_ref.collection("topics").stream()))
+    
+    return templates.TemplateResponse("sprint/view.html", {
+        "request": request,
+        "sprint_id": sprint_id,
+        "sprint": sprint_data,
+        "sprint_state": sprint_state,
+        "time_remaining": time_remaining,
+        "stats": {
+            "participant_count": participants_count,
+            "topic_count": topics_count
+        }
+    })
+
+
 @router.get("/sprint/{sprint_id}/confirmation", response_class=HTMLResponse)
 async def sprint_confirmation(request: Request, sprint_id: str, admin_token: str):
     """Render sprint creation confirmation page."""

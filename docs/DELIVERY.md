@@ -5,6 +5,7 @@
 | 1 | Foundation, Auth, DB | 38/38 | ✅ | Firestore schema, admin tokens, JWT sessions, Sprint CRUD |
 | 2 | UI, Admin Dashboard | 26/26 | ✅ | Sprint creation form, admin access, lifecycle management |
 | 3 | Participants, Topics | 30/30 (integration), 128/132 (unit) | ✅ | Identification, fingerprinting, pseudonyms, topic creation |
+| 3.1 | Bug Fix: Participant View | Manual | ✅ | Added missing /sprint/{id} route and template |
 | 4 | Support System | TBD | 📋 | Planned |
 | 5 | Moderation, LLM | TBD | 📋 | Planned |
 | 6 | Production Hardening | TBD | 📋 | Planned |
@@ -46,6 +47,12 @@
 **Dependencies Added:**
 - `bcrypt==4.1.2`
 - `PyJWT==2.8.0`
+
+**Test Execution:**
+- Scope: Unit tests for auth, sprint models, sprint service, lifecycle service
+- Environment: Firestore emulator (localhost:8080)
+- Results: 38/38 passing (100%)
+- Duration: 5.1s
 
 ## Sprint 2: Sprint Creation & Admin
 
@@ -92,6 +99,12 @@
 - FastAPI + Jinja2 (no Node.js)
 - Tailwind CSS via CDN
 - Vanilla JavaScript
+
+**Test Execution:**
+- Scope: Unit tests (sprint creation, lifecycle), E2E tests (browser automation, sprint creation flow, admin access)
+- Environment: Firestore emulator + Playwright headless browser
+- Results: 26/26 passing (100%)
+- Duration: 18.4s
 
 ## Sprint 3: Participant Flow & Topics
 
@@ -142,9 +155,12 @@
 - 476-500: "Too much" (orange)
 - 500+: "Cannot write more" (blocked)
 
-**Known Issues:**
-- 4 unit tests require Firestore emulator configuration (rate limiting tests)
-- Will be resolved with proper mocking setup
+**Test Execution:**
+- Scope: Integration tests (participant API, topic API, fingerprint restoration), Unit tests (pseudonym service, fingerprint service, participant service, email verification, topic service)
+- Environment: Firestore emulator (localhost:8080)
+- Results: Integration 30/30 (100%), Unit 128/132 (97%)
+- Duration: Integration 32.2s, Unit 8.5s
+- Known issues: 4 unit tests require Firestore emulator configuration (rate limiting tests)
 
 ## Breaking Changes
 
@@ -197,6 +213,39 @@ None required. All deployments are forward-compatible.
 - Test execution (integration): 32.2s
 - Test execution (unit): 8.5s
 - Container size: 105MB
+
+## Sprint 3.1: Bug Fix - Missing Participant View
+
+**Date:** March 14, 2026  
+**Status:** ✅ Complete  
+**Tests:** Manual verification
+
+**Issue:**
+- Critical bug: `/sprint/{sprint_id}` route was missing
+- Public URLs generated in confirmation page returned 404
+- Participants could not access or join sprints
+
+**Fix Delivered:**
+- Created `src/backend/templates/sprint/view.html` - Participant/visitor view template
+- Added `GET /sprint/{sprint_id}` route in `src/backend/routes/sprint_routes.py`
+- Implemented visitor browsing (read-only before identification)
+- Implemented participant identification modal
+- Implemented topic creation modal with character count feedback
+- Added client-side session management (localStorage)
+- Updated COMPONENTS.md documentation
+
+**Files Modified:**
+- `src/backend/routes/sprint_routes.py` - Added participant view route
+- `docs/COMPONENTS.md` - Updated route documentation
+- `docs/DELIVERY.md` - This entry
+
+**Files Created:**
+- `src/backend/templates/sprint/view.html` - Participant view template
+
+**Testing:**
+- Manual verification on staging environment
+- Confirmed route resolves correctly
+- Verified template renders with sprint data
 
 ## Security Audits
 

@@ -128,10 +128,11 @@
 ### Sprint Routes
 **File:** `src/backend/routes/sprint_routes.py`
 
-**Purpose:** Template rendering for sprint creation and admin dashboard
+**Purpose:** Template rendering for sprint creation, participant view, and admin dashboard
 
 **Endpoints:**
 - `GET /` - Sprint creation form
+- `GET /sprint/{id}` - Participant/visitor view (public sprint page)
 - `GET /sprint/{id}/confirmation` - Confirmation page after creation
 - `GET /sprint/{id}/admin/{token}` - Admin dashboard
 - `GET /sprint/{id}/admin/{token}/edit` - Sprint edit form
