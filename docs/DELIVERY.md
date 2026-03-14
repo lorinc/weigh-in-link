@@ -6,6 +6,7 @@
 | 2 | UI, Admin Dashboard | 26/26 | ✅ | Sprint creation form, admin access, lifecycle management |
 | 3 | Participants, Topics | 30/30 (integration), 128/132 (unit) | ✅ | Identification, fingerprinting, pseudonyms, topic creation |
 | 3.1 | Bug Fix: Participant View | Manual | ✅ | Added missing /sprint/{id} route and template |
+| 3.2 | Developer Dashboard | Manual | ✅ | IAM-protected admin tool (separate Cloud Run service) |
 | 4 | Support System | TBD | 📋 | Planned |
 | 5 | Moderation, LLM | TBD | 📋 | Planned |
 | 6 | Production Hardening | TBD | 📋 | Planned |
@@ -309,6 +310,57 @@ None required. All deployments are forward-compatible.
 - Fingerprint hashing (SHA-256)
 - Email verification codes (6-digit, 15-min expiry)
 - Rate limiting implemented
+
+## Sprint 3.2: Developer Dashboard
+
+**Date:** March 14, 2026  
+**Status:** ✅ Complete  
+**Tests:** Manual testing on staging
+
+**Features Delivered:**
+- Standalone Cloud Run service for admin sprint management
+- IAM-based authentication (no custom OAuth)
+- Sprint listing with statistics (participant count, topic count)
+- Archive sprint functionality
+- Cascade delete functionality (removes all subcollections)
+- Audit logging for delete operations
+- Error handling with generic UI messages and detailed logs
+
+**Endpoints:**
+- `GET /` - Dashboard UI (HTML with TailwindCSS)
+- `GET /api/sprints` - List all sprints with stats
+- `POST /api/sprints/{id}/archive` - Archive sprint
+- `DELETE /api/sprints/{id}` - Permanently delete sprint
+- `GET /health` - Health check
+
+**Files Created:**
+- `src/dev-dashboard/main.py` - FastAPI application
+- `src/dev-dashboard/requirements.txt` - Dependencies
+- `src/dev-dashboard/Dockerfile` - Container image
+- `src/dev-dashboard/deploy.sh` - Deployment script
+- `src/dev-dashboard/test_local.sh` - Local testing script
+
+**Dependencies Added:**
+- `fastapi==0.109.0`
+- `uvicorn[standard]==0.27.0`
+- `google-cloud-firestore==2.14.0`
+
+**Security Model:**
+- Deployed with `--no-allow-unauthenticated` flag
+- Requires `roles/run.invoker` IAM permission
+- Access via `gcloud run services proxy` or authenticated requests
+- Zero attack surface on public web
+- Completely isolated from main backend service
+
+**Access Method:**
+```bash
+gcloud run services proxy weighin-dev-dashboard --port=8080 --region=europe-west1
+```
+
+**Documentation Updated:**
+- `docs/COMPONENTS.md` - Added Developer Dashboard section
+- `docs/ARCHITECTURE.md` - Added security model and isolation details
+- `docs/DEPLOYMENT.md` - Added deployment and access instructions
 
 ## Cost Tracking
 

@@ -433,3 +433,128 @@ gcloud run services update-traffic weighin-backend \
 - [ ] Test critical user flows
 - [ ] Update documentation
 - [ ] Notify stakeholders
+
+## Developer Dashboard Deployment
+
+### Overview
+The developer dashboard is a separate Cloud Run service protected by IAM authentication. It provides admin functionality for sprint management (list, archive, delete).
+
+### Prerequisites
+- GCP project configured
+- Cloud Run API enabled
+- Firestore database created
+- `gcloud` CLI authenticated
+
+### Deployment Steps
+
+**1. Deploy to Staging:**
+```bash
+cd src/dev-dashboard
+./deploy.sh
+```
+
+The script will:
+- Get project ID from `gcloud config`
+- Build container from source
+- Deploy to Cloud Run with `--no-allow-unauthenticated`
+- Configure minimal resources (256Mi RAM, 1 CPU, max 1 instance)
+
+**2. Grant IAM Access:**
+```bash
+# Grant yourself access
+gcloud run services add-iam-policy-binding weighin-dev-dashboard \
+  --region=europe-west1 \
+  --member='user:your-email@example.com' \
+  --role='roles/run.invoker'
+
+# Grant access to other admins
+gcloud run services add-iam-policy-binding weighin-dev-dashboard \
+  --region=europe-west1 \
+  --member='user:colleague@example.com' \
+  --role='roles/run.invoker'
+```
+
+**3. Access the Dashboard:**
+
+**Option A: Local Proxy (Recommended)**
+```bash
+gcloud run services proxy weighin-dev-dashboard --port=8080 --region=europe-west1
+# Then open: http://localhost:8080
+```
+
+**Option B: Direct Authenticated Request**
+```bash
+URL=$(gcloud run services describe weighin-dev-dashboard --region=europe-west1 --format='value(status.url)')
+TOKEN=$(gcloud auth print-identity-token)
+curl -H "Authorization: Bearer $TOKEN" $URL
+```
+
+### Configuration
+
+**Environment Variables:**
+- `GCP_PROJECT_ID` - Set automatically by deploy script
+
+**Resource Limits:**
+- Memory: 256Mi
+- CPU: 1
+- Min instances: 0 (scales to zero when not in use)
+- Max instances: 1 (single admin user at a time)
+- Timeout: 60s
+
+### Security Notes
+
+**IAM Protection:**
+- Service is NOT publicly accessible
+- Requires GCP authentication
+- Only users with `roles/run.invoker` can access
+- No OAuth setup needed
+- No session management needed
+
+**Audit Trail:**
+- All delete operations logged to Cloud Logging (WARNING level)
+- All access attempts logged by Cloud Run
+- IAM authentication events logged by GCP
+
+**Isolation:**
+- Completely separate from main backend service
+- No code paths in main backend that could leak admin functionality
+- Independent deployment and scaling
+
+### Monitoring
+
+**View Logs:**
+```bash
+# View all logs
+gcloud run services logs read weighin-dev-dashboard --region=europe-west1
+
+# View delete operation logs
+gcloud logging read "resource.type=cloud_run_revision AND resource.labels.service_name=weighin-dev-dashboard AND severity=WARNING" --limit=50
+```
+
+**Check Service Status:**
+```bash
+gcloud run services describe weighin-dev-dashboard --region=europe-west1
+```
+
+### Rollback
+
+If issues arise, delete the service and redeploy:
+```bash
+gcloud run services delete weighin-dev-dashboard --region=europe-west1
+cd src/dev-dashboard
+./deploy.sh
+```
+
+### Local Testing
+
+**With Firestore Emulator:**
+```bash
+# Terminal 1: Start emulator
+gcloud emulators firestore start --host-port=localhost:8080
+
+# Terminal 2: Run dashboard
+cd src/dev-dashboard
+./test_local.sh
+```
+
+Access at: http://localhost:8000

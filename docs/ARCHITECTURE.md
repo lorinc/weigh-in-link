@@ -484,3 +484,74 @@ Firestore handles regional failover automatically:
 - Email addresses encrypted
 - Fingerprints hashed
 - GDPR-compliant data export/deletion
+
+## Developer Dashboard (Admin Tool)
+
+### Service Architecture
+**Service:** Separate Cloud Run service (`weighin-dev-dashboard`)
+
+**Deployment Model:** Standalone microservice
+
+**Authentication:** Cloud Run IAM (no custom OAuth/session management)
+
+**Technology Stack:**
+- Python 3.11 with FastAPI
+- Google Cloud Firestore client
+- Uvicorn ASGI server
+- TailwindCSS (CDN) for UI
+
+### Security Model
+
+**IAM-Based Authentication:**
+- Service deployed with `--no-allow-unauthenticated` flag
+- Requires `roles/run.invoker` IAM permission
+- Uses GCP identity tokens for authentication
+- No custom authentication code needed
+
+**Access Methods:**
+1. **Local Proxy (Recommended):**
+   ```bash
+   gcloud run services proxy weighin-dev-dashboard --port=8080 --region=europe-west1
+   ```
+   - Automatically handles authentication
+   - Access via `http://localhost:8080`
+
+2. **Direct Authenticated Request:**
+   ```bash
+   TOKEN=$(gcloud auth print-identity-token)
+   curl -H "Authorization: Bearer $TOKEN" $SERVICE_URL
+   ```
+
+**Security Benefits:**
+- Zero attack surface on public web
+- Completely invisible to unauthorized users
+- Battle-tested GCP IAM authentication
+- Audit trail via Cloud Logging
+- No OAuth credentials to manage
+- No session secrets to rotate
+
+### Isolation from Main Backend
+
+**Separate Service Benefits:**
+- No code paths in main backend that could leak admin functionality
+- Independent scaling and resource allocation
+- Separate deployment lifecycle
+- No additional dependencies in main backend
+- Clear separation of concerns (user-facing vs admin tools)
+
+**Shared Resources:**
+- Both services access same Firestore database
+- Both use same GCP project
+- Separate Cloud Run services with independent configurations
+
+### Audit Logging
+
+**Delete Operations:**
+- All delete operations logged to Cloud Logging with WARNING level
+- Log includes: sprint ID, title, participant count, topic count, notes count
+- Logs accessible via Cloud Console or `gcloud logging read`
+
+**Access Logs:**
+- Cloud Run automatically logs all requests
+- IAM authentication events logged by GCP
+- Failed authentication attempts logged automatically

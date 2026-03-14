@@ -348,6 +348,48 @@
 
 ## Frontend (Future)
 
+## Developer Dashboard (Admin Tool)
+
+### Developer Dashboard Service
+**Location:** `src/dev-dashboard/` (Standalone Cloud Run service)
+
+**Purpose:** Admin interface for sprint management (list, archive, delete)
+
+**Deployment:** Separate Cloud Run service protected by IAM authentication
+
+**Access:** 
+- `gcloud run services proxy weighin-dev-dashboard --port=8080 --region=europe-west1`
+- Requires Cloud Run IAM permission (`roles/run.invoker`)
+
+**Endpoints:**
+- `GET /` - Dashboard UI (HTML with TailwindCSS)
+- `GET /api/sprints` - List all sprints with stats (participant count, topic count)
+- `POST /api/sprints/{id}/archive` - Archive sprint
+- `DELETE /api/sprints/{id}` - Permanently delete sprint and all subcollections
+- `GET /health` - Health check
+
+**Security:**
+- Deployed with `--no-allow-unauthenticated` flag
+- Only accessible via GCP IAM authentication
+- No public web access possible
+- Completely invisible to bots and unauthorized users
+
+**Features:**
+- Sprint listing with state and statistics
+- Archive functionality (sets `is_archived: true`)
+- Cascade delete (removes sprint, participants, topics, notes, verifications, fingerprints)
+- Audit logging for all delete operations (Cloud Logging)
+- Error handling with generic UI messages and detailed logs
+
+**Files:**
+- `main.py` - FastAPI application
+- `requirements.txt` - Dependencies (FastAPI, Uvicorn, google-cloud-firestore)
+- `Dockerfile` - Container image definition
+- `deploy.sh` - Deployment script
+- `test_local.sh` - Local testing script (requires Firestore emulator)
+
+---
+
 Frontend components will be added in future sprints using:
 - Next.js 14+ with App Router
 - React 18+
