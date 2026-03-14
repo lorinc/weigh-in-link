@@ -87,6 +87,9 @@
 - Database backup/restore works
 - Failover to DR region succeeds
 - No critical security vulnerabilities
+- All secrets stored in Secret Manager
+- Secret backup/recovery procedures documented and tested
+- Secret rotation process established
 
 ## Sprint Details
 
@@ -176,6 +179,9 @@
 - Disaster recovery setup
 - Backup and restore procedures
 - Security scanning and vulnerability fixes
+- Secrets management implementation (GCP Secret Manager)
+- Secret backup and recovery procedures
+- Secret rotation policies and documentation
 
 **Estimated Tests:** 46 tests
 
