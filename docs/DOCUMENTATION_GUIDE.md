@@ -68,7 +68,7 @@ Sprint | Features | Tests | Status | Notes
 2      | UI       | 26/26 | ✅     | Sprint creation
 3      | Topics   | 15/20 | 🚧     | Fingerprint restore added
 ```
-Plus: Breaking changes, migration steps
+Per sprint: Features, API endpoints, files created, dependencies, test execution summary (scope, environment, results), breaking changes, migration steps, infrastructure changes, deployment history, performance metrics, security audits, cost tracking
 **NOT:** Narratives, explanations, implementation details
 
 ### DEPLOYMENT.md

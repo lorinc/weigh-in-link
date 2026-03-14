@@ -121,27 +121,27 @@ class TestPseudonymWordLists:
         assert isinstance(adjectives, list)
         assert len(adjectives) > 0
     
-    def test_animals_list_exists(self):
-        """Should have a list of animals"""
-        animals = PseudonymService.get_animals()
-        assert isinstance(animals, list)
-        assert len(animals) > 0
+    def test_nouns_list_exists(self):
+        """Should have a list of nouns"""
+        nouns = PseudonymService.get_nouns()
+        assert isinstance(nouns, list)
+        assert len(nouns) > 0
     
     def test_adjectives_are_strings(self):
         """All adjectives should be strings"""
         adjectives = PseudonymService.get_adjectives()
         assert all(isinstance(adj, str) for adj in adjectives)
     
-    def test_animals_are_strings(self):
-        """All animals should be strings"""
-        animals = PseudonymService.get_animals()
-        assert all(isinstance(animal, str) for animal in animals)
+    def test_nouns_are_strings(self):
+        """All nouns should be strings"""
+        nouns = PseudonymService.get_nouns()
+        assert all(isinstance(noun, str) for noun in nouns)
     
     def test_word_lists_provide_sufficient_combinations(self):
         """Should have enough combinations to avoid frequent collisions"""
         adjectives = PseudonymService.get_adjectives()
-        animals = PseudonymService.get_animals()
-        total_combinations = len(adjectives) * len(animals)
+        nouns = PseudonymService.get_nouns()
+        total_combinations = len(adjectives) * len(nouns)
         
         # Should have at least 1000 possible combinations
         assert total_combinations >= 1000

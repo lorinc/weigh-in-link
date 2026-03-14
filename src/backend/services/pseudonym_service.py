@@ -27,7 +27,7 @@ class PseudonymService:
         "Wise", "Woodland", "Yellow", "Young"
     ]
 
-    _ANIMALS = [
+    _NOUNS = [
         "Acorn", "Apple", "Badger", "Bear", "Bee", "Berry", "Bird", "Blossom",
         "Boar", "Brook", "Bunny", "Castle", "Cat", "Cedar", "Cherry", "Cloud",
         "Clover", "Comet", "Coral", "Crown", "Crystal", "Daisy", "Dandelion", "Deer",
@@ -46,14 +46,14 @@ class PseudonymService:
     @classmethod
     def generate(cls) -> str:
         """
-        Generate a random pseudonym in the format "Adjective Animal"
+        Generate a random pseudonym in the format "Adjective Noun"
         
         Returns:
             str: A pseudonym like "Green Porcupine"
         """
         adjective = random.choice(cls._ADJECTIVES)
-        animal = random.choice(cls._ANIMALS)
-        return f"{adjective} {animal}"
+        noun = random.choice(cls._NOUNS)
+        return f"{adjective} {noun}"
     
     @classmethod
     def generate_unique(cls, existing_pseudonyms: List[str], max_attempts: int = 100) -> str:
@@ -123,11 +123,11 @@ class PseudonymService:
         return cls._ADJECTIVES.copy()
     
     @classmethod
-    def get_animals(cls) -> List[str]:
+    def get_nouns(cls) -> List[str]:
         """
-        Get the list of available animals
+        Get the list of available nouns
         
         Returns:
-            List[str]: List of animals
+            List[str]: List of nouns
         """
-        return cls._ANIMALS.copy()
+        return cls._NOUNS.copy()

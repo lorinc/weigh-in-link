@@ -273,3 +273,46 @@ class ParticipantService:
         # Basic email regex
         email_pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
         return re.match(email_pattern, email) is not None
+    
+    @staticmethod
+    def restore_session_by_fingerprint(sprint_id: str, fingerprint_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """
+        Restore participant session using only fingerprint data
+        
+        This method allows automatic session restoration when a user revisits
+        without cookies. If the fingerprint matches an existing participant,
+        their session is silently restored.
+        
+        Args:
+            sprint_id: The sprint ID
+            fingerprint_data: Browser fingerprint data
+            
+        Returns:
+            Optional[Dict]: Contains participant_id, pseudonym, session_token if found, None otherwise
+        """
+        # Generate fingerprint hash
+        fingerprint_hash = FingerprintService.generate_hash(fingerprint_data)
+        
+        # Check if participant exists with this fingerprint
+        existing_participant = ParticipantService.get_participant_by_fingerprint(sprint_id, fingerprint_hash)
+        
+        if existing_participant:
+            # Participant found - restore session
+            participant_id = existing_participant["id"]
+            pseudonym = existing_participant["pseudonym"]
+            
+            # Generate new session token
+            session_token = ParticipantService.generate_session_token(participant_id, sprint_id)
+            
+            # Update last_seen_at
+            db = firestore.Client()
+            participant_ref = db.collection("sprints").document(sprint_id).collection("participants").document(participant_id)
+            participant_ref.update({"last_seen_at": firestore.SERVER_TIMESTAMP})
+            
+            return {
+                "participant_id": participant_id,
+                "pseudonym": pseudonym,
+                "session_token": session_token
+            }
+        
+        return None

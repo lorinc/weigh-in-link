@@ -14,40 +14,44 @@ Weigh-In Sprint is deployed on Google Cloud Platform using fully managed service
 ## System Components
 
 ### Frontend Layer
-**Service:** Cloud Run (Frontend Container)
+**Service:** Integrated with Backend (Single Container)
 
 **Technology Stack:**
-- Next.js 14+ with App Router
-- React 18+
-- TailwindCSS for styling
-- Deployed as containerized application
+- Server-side rendered HTML via Jinja2 templates
+- Vanilla JavaScript for client-side interactivity
+- TailwindCSS (CDN) for styling
+- Static assets served via FastAPI StaticFiles
 
 **Responsibilities:**
 - Server-side rendering (SSR) for SEO and performance
-- Client-side interactivity
+- Client-side interactivity via vanilla JavaScript
 - Session management
 - Browser fingerprinting
 
-**Scaling:**
-- Auto-scales 0 to N instances based on traffic
-- Minimum instances: 1 (for low latency)
-- Maximum instances: 100 (configurable)
+**Architecture:**
+- No separate frontend container
+- HTML templates rendered by FastAPI backend
+- Static files (CSS, JS) served from `/static` route
+- Simplified deployment (single service)
 
 ### Backend API Layer
 **Service:** Cloud Run (Backend Container)
 
 **Technology Stack:**
-- Python 3.12 with FastAPI 0.109.0
+- Python 3.11 with FastAPI 0.109.0
 - RESTful API design
 - JWT for admin token validation
 - Session tokens for participants
-- Jinja2 templates
+- Jinja2 templates for HTML rendering
 - Uvicorn ASGI server
 
 **Responsibilities:**
 - Business logic
 - Data validation
 - Authentication/authorization
+- HTML page rendering (via Jinja2)
+- Static file serving
+- RESTful API endpoints
 - Rate limiting
 - Duplicate detection orchestration
 
@@ -129,17 +133,49 @@ Weigh-In Sprint is deployed on Google Cloud Platform using fully managed service
 
 ## Technology Choices
 
+### Why Monolithic Architecture (Single Container)?
+
+**For a POC with 200 users/day:**
+
+1. **Simplicity**
+   - Single service to deploy, monitor, and debug
+   - No inter-service communication overhead
+   - Simpler CI/CD pipeline
+   - Easier local development
+
+2. **Cost Efficiency**
+   - One Cloud Run service instead of two
+   - Lower minimum instance costs
+   - Reduced network egress between services
+   - Simpler infrastructure = lower operational costs
+
+3. **Performance**
+   - No network latency between frontend and backend
+   - Direct template rendering without API calls
+   - Faster page loads for server-rendered content
+
+4. **Development Speed**
+   - Faster iteration cycles
+   - No need to coordinate frontend/backend deployments
+   - Shared code and types
+   - Single codebase to maintain
+
+**Trade-offs:**
+- Cannot scale frontend and backend independently
+- For POC scale (200 users/day), this is not a concern
+- Can be split later if needed
+
 ### Why Python + FastAPI?
 
 **For a POC with 200 users/day:**
 
 1. **Minimal Dependencies**
-   - 6 production packages vs 400+ with Node.js/Express
+   - 9 production packages (FastAPI, Uvicorn, Firestore, Pydantic, etc.)
    - Fewer security vulnerabilities to monitor
    - Faster dependency installation
 
 2. **Smaller Containers**
-   - ~100MB vs ~500MB with Node.js
+   - ~100MB container size
    - Faster builds and deployments
    - Lower bandwidth costs
 
@@ -148,6 +184,7 @@ Weigh-In Sprint is deployed on Google Cloud Platform using fully managed service
    - Data validation (Pydantic)
    - Auto-generated API docs (Swagger/ReDoc)
    - Async support out of the box
+   - Template rendering (Jinja2)
 
 4. **Developer Experience**
    - Clean, readable code
@@ -159,6 +196,30 @@ Weigh-In Sprint is deployed on Google Cloud Platform using fully managed service
    - FastAPI is one of the fastest Python frameworks
    - Comparable to Node.js for I/O-bound operations
    - More than sufficient for 200 users/day
+
+### Why Vanilla JavaScript (No React/Vue)?
+
+**For a POC with simple UI:**
+
+1. **Zero Build Step**
+   - No webpack, vite, or bundler needed
+   - Faster development iteration
+   - Simpler deployment pipeline
+
+2. **Minimal Complexity**
+   - No framework learning curve
+   - No state management libraries
+   - Direct DOM manipulation for simple interactions
+
+3. **Performance**
+   - No framework overhead
+   - Smaller JavaScript payload
+   - Faster initial page load
+
+4. **Sufficient for Use Case**
+   - Forms and basic interactivity
+   - No complex state management needed
+   - Server-side rendering handles most UI
 
 ### Why Cloud Run?
 - **Serverless:** No VMs to manage
@@ -323,17 +384,17 @@ Firestore handles regional failover automatically:
 **Service:** Cloud Build
 
 **Pipeline Stages:**
-1. **Build:** Compile frontend and backend
+1. **Build:** Build single Docker container (Python backend + static assets)
 2. **Test:** Unit tests, integration tests
 3. **Security Scan:** Container vulnerability scanning
 4. **Deploy to Staging:** Cloud Run staging environment
 5. **E2E Tests:** Automated browser tests
-6. **Deploy to Production:** Blue-green deployment
+6. **Deploy to Production:** Gradual rollout (10% → 50% → 100%)
 7. **Smoke Tests:** Verify production health
 
 ### Environment Strategy
 **Environments:**
-- **Development:** Local Docker Compose
+- **Development:** Local Python + Firestore emulator
 - **Staging:** Cloud Run (isolated project)
 - **Production:** Cloud Run (production project)
 
@@ -348,13 +409,12 @@ Firestore handles regional failover automatically:
 
 | Service | Usage | Est. Cost |
 |---------|-------|-----------|
-| Cloud Run (Frontend) | ~10M requests | $50 |
-| Cloud Run (Backend) | ~20M requests | $100 |
+| Cloud Run (Monolithic) | ~30M requests | $120 |
 | Firestore | 100M reads, 50M writes | $150 |
 | Vertex AI (Gemini Flash) | 1M API calls | $100 |
 | Cloud Storage + CDN | 1TB transfer | $80 |
 | Cloud Monitoring | Standard metrics | $50 |
-| **Total** | | **~$530/month** |
+| **Total** | | **~$500/month** |
 
 **Note:** For POC with ~200 users/day, costs will be **$0/month** (within free tier).
 
