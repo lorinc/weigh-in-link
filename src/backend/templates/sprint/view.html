@@ -380,7 +380,7 @@ async function handleCreateTopic(e) {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${sessionToken}`
             },
-            body: JSON.stringify({ text })
+            body: JSON.stringify({ body: text })
         });
         
         if (!response.ok) {
@@ -392,7 +392,8 @@ async function handleCreateTopic(e) {
         loadTopics();
         
     } catch (error) {
-        document.getElementById('createTopicError').textContent = error.message;
+        const errorMessage = error.message || error.toString() || 'Failed to create topic';
+        document.getElementById('createTopicError').textContent = errorMessage;
         document.getElementById('createTopicError').classList.remove('hidden');
     }
 }
