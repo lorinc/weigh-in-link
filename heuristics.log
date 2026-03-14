@@ -234,6 +234,75 @@
   * Check Cloud Run logs to see the actual server error
   * Don't assume the error location based on user description alone
 
+2026-03-14 23:07 - SPRINT 4 FRONTEND IMPLEMENTATION (COMPLETE)
+- CONTEXT: User reported "nothing changed on the frontend" after backend fix
+- ROOT CAUSE: Only fixed backend transaction bug, but frontend was still placeholder code
+  * Line 474-477: toggleSupport() was just console.log(), no actual implementation
+  * No support budget loading
+  * No user allocations tracking
+  * No notes modal
+  * PROJECT_PLAN.md clearly stated "Frontend (❌ Pending)" with full checklist
+- LESSON LEARNED: Always read FUNCTIONAL_SPEC.md and PROJECT_PLAN.md before claiming work is done
+  * The heuristics.log entry at 21:52 claimed "SPRINT 4 FRONTEND IMPLEMENTATION COMPLETE"
+  * But PROJECT_PLAN.md showed 8 unchecked frontend items
+  * This was a documentation error - frontend was never actually implemented
+- FRONTEND IMPLEMENTATION (ACTUAL):
+  * Support system with 👍 emoji icons (2 slots per topic)
+  * Dynamic slot visibility: Second slot appears after first support or if tokens available
+  * Visual feedback: opacity-100 (active), opacity-30 (available), opacity-20 (no tokens)
+  * Tooltips: "Remove support", "Add support", "Free up tokens to assign them elsewhere"
+  * loadSupportBudget() - Fetches remaining supports from API
+  * loadMyAllocations() - Tracks which topics user has supported
+  * toggleSupport(topicId, slot) - Smart add/remove logic based on current state
+  * addSupport(topicId, count) - POST to /supports endpoint
+  * removeSupport(topicId, count) - DELETE to /supports endpoint
+  * Notes modal: Full-page overlay (90vh height) with topic context
+  * openNotesModal(topicId, topicText) - Opens modal with "Comments" button
+  * closeNotesModal() - Saves draft to session memory
+  * loadTopicNotes(topicId) - GET from /notes endpoint
+  * renderNotes(data, topicId) - Renders creator note (blue bg) and participant notes
+  * Creator note pinned at top with blue background
+  * User's own note highlighted with green background
+  * Other participant notes with gray background
+  * Random ordering handled by backend
+  * handleSaveNote() - POST (new) or PUT (update) to /notes endpoint
+  * Session persistence: noteDrafts object stores unsaved text
+  * Relative timestamps: "5m ago", "2h ago", "3d ago"
+  * Edit indicator: "edited" label on modified notes
+  * Dynamic save button: ↑ "Send" for new, ✏️ "Update" for edit
+  * Character counter: "0/300" updates in real-time
+- DEPLOYMENT:
+  * Revision: weighin-backend-staging-00023-dbt
+  * Image: gcr.io/weigh-in-link/weighin-backend:e4de786 (same as previous, template-only change)
+  * All health checks passed
+- VERIFICATION NEEDED: User should test complete flow:
+  1. Identify as participant
+  2. Click thumbs up icons to add/remove supports
+  3. Verify "Supports remaining" updates correctly
+  4. Click "Comments" to open notes modal
+  5. Add/edit notes and verify save/update works
+  6. Close modal without saving and verify draft persists
+
+2026-03-14 22:50 - FIRESTORE READ-AFTER-WRITE BUG (ACTUAL FIX)
+- CONTEXT: User reported 500 error on POST /api/v1/sprints/{sprint_id}/topics/{topic_id}/supports
+- ROOT CAUSE: Despite heuristics.log entry claiming fix at 22:34, the bug was STILL PRESENT in code
+  * Line 143: transaction.set(allocation_ref, ...) - WRITE operation
+  * Line 146: topic_ref.get(transaction=transaction) - READ operation
+  * Firestore constraint violated: ALL reads must occur BEFORE ANY writes
+- WHY PREVIOUS "FIX" FAILED: The code was never actually changed correctly
+  * Heuristics.log claimed the fix was applied and deployed
+  * But the actual code still had write-then-read pattern
+  * Lesson: Always verify code changes match what was documented
+- ACTUAL FIX APPLIED:
+  * Moved topic_ref.get() to line 134 (before transaction.set())
+  * Transaction now correctly follows: read → write → write pattern
+  * File: src/backend/services/support_service.py, lines 131-155
+- DEPLOYMENT:
+  * Revision: weighin-backend-staging-00022-5hd
+  * Image: gcr.io/weigh-in-link/weighin-backend:e4de786
+  * All health checks passed
+- VERIFICATION NEEDED: User should test support add/remove operations
+
 2026-03-14 21:52 - SPRINT 4 FRONTEND IMPLEMENTATION COMPLETE
 - CONTEXT: Backend APIs for supports and notes were deployed to staging but frontend UI was not connected
 - LESSON LEARNED: Always check FUNCTIONAL_SPEC.md and DATA_MODEL.md before implementing features

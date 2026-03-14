@@ -157,6 +157,50 @@
     </div>
 </div>
 
+<!-- Notes Modal -->
+<div id="notesModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg shadow-xl max-w-4xl w-full mx-4 my-8 flex flex-col" style="max-height: 90vh;">
+        <div class="p-6 border-b border-gray-200">
+            <div class="flex items-start justify-between">
+                <div class="flex-1">
+                    <h3 class="text-xl font-bold text-gray-900 mb-2">Comments</h3>
+                    <p id="notesTopicText" class="text-sm text-gray-600"></p>
+                </div>
+                <button onclick="closeNotesModal()" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        <div id="notesContent" class="flex-1 overflow-y-auto p-6 space-y-4">
+            <!-- Notes will be loaded here -->
+        </div>
+        <div class="p-6 border-t border-gray-200">
+            <div class="flex items-end space-x-3">
+                <div class="flex-1">
+                    <textarea 
+                        id="noteTextarea"
+                        rows="3"
+                        maxlength="300"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                        placeholder="Add your comment (max 300 characters)..."
+                        oninput="updateNoteCharCount()"
+                    ></textarea>
+                    <div class="mt-1 text-xs text-gray-500 text-right" id="noteCharCount">0/300</div>
+                </div>
+                <button 
+                    onclick="handleSaveNote()"
+                    class="px-6 py-2 bg-primary text-white rounded-lg hover:bg-blue-600 transition-colors flex items-center space-x-2"
+                >
+                    <span id="saveNoteIcon">↑</span>
+                    <span id="saveNoteText">Send</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Create Topic Modal -->
 <div id="createTopicModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
     <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4 p-6">
@@ -221,7 +265,10 @@ const EMAIL_VERIFICATION_REQUIRED = {{ 'true' if sprint.email_verification_requi
 let sessionToken = null;
 let participantId = null;
 let pseudonym = null;
-let supportsUsed = 0;
+let supportsRemaining = SUPPORT_BUDGET;
+let myAllocations = {}; // { topic_id: support_count }
+let currentNotesTopicId = null;
+let noteDrafts = {}; // { topic_id: draft_text }
 
 // Load topics and check session on page load
 document.addEventListener('DOMContentLoaded', () => {
@@ -260,18 +307,45 @@ async function checkExistingSession() {
     }
 }
 
-function updateParticipantUI() {
+async function updateParticipantUI() {
     if (pseudonym) {
         document.getElementById('participantInfo').classList.remove('hidden');
         document.getElementById('pseudonymDisplay').textContent = pseudonym;
         document.getElementById('pseudonymInitial').textContent = pseudonym.charAt(0);
-        updateSupportsRemaining();
+        await loadSupportBudget();
+        await loadMyAllocations();
     }
 }
 
-function updateSupportsRemaining() {
-    const remaining = SUPPORT_BUDGET - supportsUsed;
-    document.getElementById('supportsRemaining').textContent = remaining;
+async function loadSupportBudget() {
+    try {
+        const response = await fetch(`/api/v1/sprints/${SPRINT_ID}/supports/budget`, {
+            headers: { 'Authorization': `Bearer ${sessionToken}` }
+        });
+        if (!response.ok) throw new Error('Failed to load budget');
+        const data = await response.json();
+        supportsRemaining = data.remaining;
+        document.getElementById('supportsRemaining').textContent = supportsRemaining;
+    } catch (error) {
+        console.error('Failed to load support budget:', error);
+    }
+}
+
+async function loadMyAllocations() {
+    try {
+        const response = await fetch(`/api/v1/sprints/${SPRINT_ID}/supports/my-allocations`, {
+            headers: { 'Authorization': `Bearer ${sessionToken}` }
+        });
+        if (!response.ok) throw new Error('Failed to load allocations');
+        const data = await response.json();
+        myAllocations = {};
+        data.allocations.forEach(alloc => {
+            myAllocations[alloc.topic_id] = alloc.support_count;
+        });
+        loadTopics(); // Refresh to show support state
+    } catch (error) {
+        console.error('Failed to load allocations:', error);
+    }
 }
 
 function handleCreateTopicClick() {
@@ -442,7 +516,11 @@ function renderTopics(topics) {
         return;
     }
     
-    container.innerHTML = topics.map(topic => `
+    container.innerHTML = topics.map(topic => {
+        const mySupports = myAllocations[topic.topic_id] || 0;
+        const canAddMore = mySupports < 2 && supportsRemaining > 0;
+        
+        return `
         <div class="border border-gray-200 rounded-lg p-4 hover:border-primary transition-colors">
             <div class="flex items-start justify-between">
                 <div class="flex-1">
@@ -450,19 +528,33 @@ function renderTopics(topics) {
                     <div class="flex items-center space-x-4 text-sm text-gray-500">
                         <span>by ${escapeHtml(topic.pseudonym)}</span>
                         <span>${topic.support_count} supports</span>
+                        <button onclick="openNotesModal('${topic.topic_id}', ${escapeHtml(JSON.stringify(topic.body))})" class="text-primary hover:underline">Comments</button>
                     </div>
                 </div>
                 ${SPRINT_STATE === 'active' && sessionToken ? `
-                <button 
-                    onclick="toggleSupport('${topic.topic_id}')"
-                    class="px-4 py-2 border border-primary text-primary rounded-lg hover:bg-blue-50 transition-colors"
-                >
-                    Support
-                </button>
+                <div class="flex items-center space-x-2">
+                    <button 
+                        onclick="toggleSupport('${topic.topic_id}', 1)"
+                        class="text-3xl ${mySupports >= 1 ? 'opacity-100' : (supportsRemaining > 0 ? 'opacity-30' : 'opacity-20')}"
+                        title="${mySupports >= 1 ? 'Remove support' : (supportsRemaining > 0 ? 'Add support' : 'Free up tokens to assign them elsewhere')}"
+                    >
+                        👍
+                    </button>
+                    ${mySupports >= 1 || canAddMore ? `
+                    <button 
+                        onclick="toggleSupport('${topic.topic_id}', 2)"
+                        class="text-3xl ${mySupports >= 2 ? 'opacity-100' : (supportsRemaining > 0 ? 'opacity-30' : 'opacity-20')}"
+                        title="${mySupports >= 2 ? 'Remove support' : (supportsRemaining > 0 ? 'Add support' : 'Free up tokens to assign them elsewhere')}"
+                    >
+                        👍
+                    </button>
+                    ` : ''}
+                </div>
                 ` : ''}
             </div>
         </div>
-    `).join('');
+    `;
+    }).join('');
 }
 
 function escapeHtml(text) {
@@ -471,9 +563,226 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
-async function toggleSupport(topicId) {
-    // TODO: Implement support toggle
-    console.log('Toggle support for topic:', topicId);
+async function toggleSupport(topicId, slot) {
+    if (!sessionToken) {
+        showIdentificationModal();
+        return;
+    }
+    
+    const currentSupports = myAllocations[topicId] || 0;
+    
+    // Determine action: add or remove
+    if (currentSupports >= slot) {
+        // Remove support
+        await removeSupport(topicId, 1);
+    } else {
+        // Add support
+        const toAdd = slot - currentSupports;
+        await addSupport(topicId, toAdd);
+    }
+}
+
+async function addSupport(topicId, count) {
+    try {
+        const response = await fetch(`/api/v1/sprints/${SPRINT_ID}/topics/${topicId}/supports`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${sessionToken}`
+            },
+            body: JSON.stringify({ support_count: count })
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'Failed to add support');
+        }
+        
+        await loadSupportBudget();
+        await loadMyAllocations();
+        
+    } catch (error) {
+        alert(error.message || 'Failed to add support');
+    }
+}
+
+async function removeSupport(topicId, count) {
+    try {
+        const response = await fetch(`/api/v1/sprints/${SPRINT_ID}/topics/${topicId}/supports?support_count=${count}`, {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${sessionToken}`
+            }
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'Failed to remove support');
+        }
+        
+        await loadSupportBudget();
+        await loadMyAllocations();
+        
+    } catch (error) {
+        alert(error.message || 'Failed to remove support');
+    }
+}
+
+function openNotesModal(topicId, topicText) {
+    if (!sessionToken) {
+        showIdentificationModal();
+        return;
+    }
+    
+    currentNotesTopicId = topicId;
+    document.getElementById('notesModal').classList.remove('hidden');
+    document.getElementById('notesTopicText').textContent = topicText;
+    
+    // Restore draft if exists
+    const draft = noteDrafts[topicId] || '';
+    document.getElementById('noteTextarea').value = draft;
+    updateNoteCharCount();
+    
+    loadTopicNotes(topicId);
+}
+
+function closeNotesModal() {
+    // Save draft to session
+    const text = document.getElementById('noteTextarea').value.trim();
+    if (text && currentNotesTopicId) {
+        noteDrafts[currentNotesTopicId] = text;
+    }
+    
+    document.getElementById('notesModal').classList.add('hidden');
+    currentNotesTopicId = null;
+}
+
+async function loadTopicNotes(topicId) {
+    try {
+        const response = await fetch(`/api/v1/sprints/${SPRINT_ID}/topics/${topicId}/notes`, {
+            headers: { 'Authorization': `Bearer ${sessionToken}` }
+        });
+        
+        if (!response.ok) throw new Error('Failed to load notes');
+        
+        const data = await response.json();
+        renderNotes(data, topicId);
+        
+    } catch (error) {
+        console.error('Failed to load notes:', error);
+        document.getElementById('notesContent').innerHTML = '<p class="text-gray-500 text-center">Failed to load comments</p>';
+    }
+}
+
+function renderNotes(data, topicId) {
+    const container = document.getElementById('notesContent');
+    let html = '';
+    
+    // Creator note (pinned at top)
+    if (data.creator_note) {
+        const note = data.creator_note;
+        html += `
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div class="flex items-start justify-between mb-2">
+                    <span class="font-semibold text-blue-900">Sprint Creator</span>
+                    <span class="text-xs text-blue-600">${formatDate(note.created_at)}</span>
+                </div>
+                <p class="text-gray-900">${escapeHtml(note.body)}</p>
+                ${note.edit_count > 0 ? '<span class="text-xs text-blue-600 mt-1 inline-block">edited</span>' : ''}
+            </div>
+        `;
+    }
+    
+    // Participant notes
+    if (data.participant_notes && data.participant_notes.length > 0) {
+        data.participant_notes.forEach(note => {
+            const isMyNote = note.participant_id === participantId;
+            html += `
+                <div class="${isMyNote ? 'bg-green-50 border-green-200' : 'bg-gray-50 border-gray-200'} border rounded-lg p-4">
+                    <div class="flex items-start justify-between mb-2">
+                        <span class="font-semibold ${isMyNote ? 'text-green-900' : 'text-gray-900'}">${escapeHtml(note.pseudonym)}</span>
+                        <span class="text-xs text-gray-500">${formatDate(note.created_at)}</span>
+                    </div>
+                    <p class="text-gray-900">${escapeHtml(note.body)}</p>
+                    ${note.edit_count > 0 ? '<span class="text-xs text-gray-500 mt-1 inline-block">edited</span>' : ''}
+                </div>
+            `;
+        });
+    } else if (!data.creator_note) {
+        html = '<p class="text-gray-500 text-center">No comments yet. Be the first!</p>';
+    }
+    
+    container.innerHTML = html;
+    
+    // Pre-fill textarea if user has existing note
+    const myNote = data.participant_notes?.find(n => n.participant_id === participantId);
+    if (myNote && !noteDrafts[topicId]) {
+        document.getElementById('noteTextarea').value = myNote.body;
+        document.getElementById('saveNoteIcon').textContent = '✏️';
+        document.getElementById('saveNoteText').textContent = 'Update';
+        updateNoteCharCount();
+    } else {
+        document.getElementById('saveNoteIcon').textContent = '↑';
+        document.getElementById('saveNoteText').textContent = 'Send';
+    }
+}
+
+async function handleSaveNote() {
+    const text = document.getElementById('noteTextarea').value.trim();
+    if (!text) return;
+    
+    try {
+        // Check if updating existing note
+        const notesResponse = await fetch(`/api/v1/sprints/${SPRINT_ID}/topics/${currentNotesTopicId}/notes`, {
+            headers: { 'Authorization': `Bearer ${sessionToken}` }
+        });
+        const notesData = await notesResponse.json();
+        const hasExistingNote = notesData.participant_notes?.some(n => n.participant_id === participantId);
+        
+        const method = hasExistingNote ? 'PUT' : 'POST';
+        const response = await fetch(`/api/v1/sprints/${SPRINT_ID}/topics/${currentNotesTopicId}/notes`, {
+            method,
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${sessionToken}`
+            },
+            body: JSON.stringify({ body: text })
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'Failed to save note');
+        }
+        
+        // Clear draft and close
+        delete noteDrafts[currentNotesTopicId];
+        document.getElementById('noteTextarea').value = '';
+        loadTopicNotes(currentNotesTopicId);
+        
+    } catch (error) {
+        alert(error.message || 'Failed to save comment');
+    }
+}
+
+function updateNoteCharCount() {
+    const textarea = document.getElementById('noteTextarea');
+    const count = textarea.value.length;
+    document.getElementById('noteCharCount').textContent = `${count}/300`;
+}
+
+function formatDate(dateString) {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+    
+    if (diffMins < 1) return 'just now';
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return date.toLocaleDateString();
 }
 </script>
 {% endblock %}

@@ -130,7 +130,12 @@ class SupportService:
         
         @firestore.transactional
         def update_in_transaction(transaction, allocation_ref, topic_ref):
-            # Update allocation
+            # Read topic first (all reads must happen before writes in Firestore transactions)
+            topic_snapshot = topic_ref.get(transaction=transaction)
+            current_topic_count = topic_snapshot.to_dict().get('support_count', 0)
+            new_topic_count = current_topic_count + support_count
+            
+            # Now perform writes
             now = datetime.utcnow()
             allocation_data = {
                 'support_count': new_allocation,
@@ -141,11 +146,6 @@ class SupportService:
                 allocation_data['created_at'] = now
             
             transaction.set(allocation_ref, allocation_data, merge=True)
-            
-            # Update topic support count
-            topic_snapshot = topic_ref.get(transaction=transaction)
-            current_topic_count = topic_snapshot.to_dict().get('support_count', 0)
-            new_topic_count = current_topic_count + support_count
             
             transaction.update(topic_ref, {
                 'support_count': new_topic_count,
