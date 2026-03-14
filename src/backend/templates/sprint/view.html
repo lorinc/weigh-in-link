@@ -446,15 +446,15 @@ function renderTopics(topics) {
         <div class="border border-gray-200 rounded-lg p-4 hover:border-primary transition-colors">
             <div class="flex items-start justify-between">
                 <div class="flex-1">
-                    <p class="text-gray-900 mb-2">${escapeHtml(topic.text)}</p>
+                    <p class="text-gray-900 mb-2">${escapeHtml(topic.body)}</p>
                     <div class="flex items-center space-x-4 text-sm text-gray-500">
-                        <span>by ${escapeHtml(topic.creator_pseudonym)}</span>
+                        <span>by ${escapeHtml(topic.pseudonym)}</span>
                         <span>${topic.support_count} supports</span>
                     </div>
                 </div>
                 ${SPRINT_STATE === 'active' && sessionToken ? `
                 <button 
-                    onclick="toggleSupport('${topic.id}')"
+                    onclick="toggleSupport('${topic.topic_id}')"
                     class="px-4 py-2 border border-primary text-primary rounded-lg hover:bg-blue-50 transition-colors"
                 >
                     Support

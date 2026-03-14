@@ -247,6 +247,38 @@ None required. All deployments are forward-compatible.
 - Confirmed route resolves correctly
 - Verified template renders with sprint data
 
+## Sprint 3.2: Bug Fix - Topics Not Displaying
+
+**Date:** March 14, 2026  
+**Status:** ✅ Complete  
+**Tests:** Manual verification
+
+**Issue:**
+- Critical bug: Created topics did not appear in the sprint view page
+- Frontend JavaScript was accessing wrong field names from API response
+- JavaScript tried to access `topic.text` but API returns `topic.body`
+- JavaScript tried to access `topic.creator_pseudonym` but API returns `topic.pseudonym`
+- JavaScript tried to access `topic.id` but API returns `topic.topic_id`
+
+**Root Cause:**
+- Field name mismatch between frontend JavaScript and backend API response model
+- The `renderTopics()` function in `view.html` was using incorrect property names
+
+**Fix Delivered:**
+- Updated `renderTopics()` function to use correct API field names:
+  - Changed `topic.text` → `topic.body`
+  - Changed `topic.creator_pseudonym` → `topic.pseudonym`
+  - Changed `topic.id` → `topic.topic_id`
+
+**Files Modified:**
+- `src/backend/templates/sprint/view.html` - Fixed field names in renderTopics()
+- `docs/DELIVERY.md` - This entry
+
+**Testing:**
+- Manual verification on staging environment
+- Confirmed topics display correctly after creation
+- Verified topic body and pseudonym render properly
+
 ## Security Audits
 
 ### Sprint 1
