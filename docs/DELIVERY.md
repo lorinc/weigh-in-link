@@ -255,24 +255,37 @@ None required. All deployments are forward-compatible.
 
 **Issue:**
 - Critical bug: Created topics did not appear in the sprint view page
-- Frontend JavaScript was accessing wrong field names from API response
-- JavaScript tried to access `topic.text` but API returns `topic.body`
-- JavaScript tried to access `topic.creator_pseudonym` but API returns `topic.pseudonym`
-- JavaScript tried to access `topic.id` but API returns `topic.topic_id`
+- API showed "1 topics" in header but displayed "No topics yet" message
+- Topics were being created successfully but not rendering in the UI
 
-**Root Cause:**
-- Field name mismatch between frontend JavaScript and backend API response model
-- The `renderTopics()` function in `view.html` was using incorrect property names
+**Root Cause (Two-Part Bug):**
+1. **Field name mismatch:** Frontend JavaScript was accessing wrong field names from API response
+   - JavaScript tried to access `topic.text` but API returns `topic.body`
+   - JavaScript tried to access `topic.creator_pseudonym` but API returns `topic.pseudonym`
+   - JavaScript tried to access `topic.id` but API returns `topic.topic_id`
+
+2. **Response structure mismatch:** API returns `{topics: [...], total_count: N}` but JavaScript treated entire response as array
+   - `loadTopics()` assigned response object to `topics` variable
+   - `renderTopics()` checked `topics.length` on object (undefined) instead of array
+   - Undefined length evaluated to falsy, triggering "No topics" display
 
 **Fix Delivered:**
-- Updated `renderTopics()` function to use correct API field names:
+- **Commit a44bf6c:** Fixed field names in `renderTopics()` function
   - Changed `topic.text` → `topic.body`
   - Changed `topic.creator_pseudonym` → `topic.pseudonym`
   - Changed `topic.id` → `topic.topic_id`
+  
+- **Commit cc5dc2d:** Fixed response structure handling in `loadTopics()`
+  - Changed `const topics = await response.json()` 
+  - To `const data = await response.json(); renderTopics(data.topics || [])`
 
 **Files Modified:**
-- `src/backend/templates/sprint/view.html` - Fixed field names in renderTopics()
+- `src/backend/templates/sprint/view.html` - Fixed field names and response parsing
 - `docs/DELIVERY.md` - This entry
+
+**Deployment:**
+- Revision: weighin-backend-staging-00015-zfx
+- Image: gcr.io/weigh-in-link/weighin-backend:cc5dc2d
 
 **Testing:**
 - Manual verification on staging environment
