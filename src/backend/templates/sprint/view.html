@@ -419,8 +419,8 @@ async function loadTopics() {
         const response = await fetch(`/api/v1/sprints/${SPRINT_ID}/topics`);
         if (!response.ok) throw new Error('Failed to load topics');
         
-        const topics = await response.json();
-        renderTopics(topics);
+        const data = await response.json();
+        renderTopics(data.topics || []);
         
     } catch (error) {
         console.error('Failed to load topics:', error);
