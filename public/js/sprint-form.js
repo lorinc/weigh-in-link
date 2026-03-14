@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const endsAtInput = document.getElementById('ends_at');
     const submitBtn = document.getElementById('submitBtn');
     const errorMessage = document.getElementById('errorMessage');
-    const dateError = document.getElementById('dateError');
+    const datePreview = document.getElementById('datePreview');
 
     const titleCounter = document.getElementById('titleCounter');
     const welcomeCounter = document.getElementById('welcomeCounter');
@@ -19,45 +19,39 @@ document.addEventListener('DOMContentLoaded', function() {
         welcomeCounter.textContent = `${this.value.length}/500`;
     });
 
-    function setMinDateTime() {
+    function calculateDates() {
         const now = new Date();
-        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-        const minDateTime = now.toISOString().slice(0, 16);
-        startsAtInput.min = minDateTime;
+        const selectedDuration = parseInt(document.querySelector('input[name="duration"]:checked').value);
+        
+        const startDate = now;
+        const endDate = new Date(now.getTime() + (selectedDuration * 24 * 60 * 60 * 1000));
+        
+        startsAtInput.value = startDate.toISOString();
+        endsAtInput.value = endDate.toISOString();
+        
+        const formatOptions = { 
+            month: 'short', 
+            day: 'numeric', 
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        };
+        
+        const startStr = startDate.toLocaleString('en-US', formatOptions);
+        const endStr = endDate.toLocaleString('en-US', formatOptions);
+        
+        datePreview.textContent = `Starts: ${startStr} → Ends: ${endStr}`;
     }
 
-    setMinDateTime();
+    const durationRadios = document.querySelectorAll('input[name="duration"]');
+    durationRadios.forEach(radio => {
+        radio.addEventListener('change', calculateDates);
+    });
 
-    function validateDates() {
-        const startDate = new Date(startsAtInput.value);
-        const endDate = new Date(endsAtInput.value);
-        const now = new Date();
-
-        if (startsAtInput.value && startDate < now) {
-            dateError.textContent = 'Start date must be in the future or now';
-            dateError.classList.remove('hidden');
-            return false;
-        }
-
-        if (startsAtInput.value && endsAtInput.value && endDate <= startDate) {
-            dateError.textContent = 'End date must be after start date';
-            dateError.classList.remove('hidden');
-            return false;
-        }
-
-        dateError.classList.add('hidden');
-        return true;
-    }
-
-    startsAtInput.addEventListener('change', validateDates);
-    endsAtInput.addEventListener('change', validateDates);
+    calculateDates();
 
     form.addEventListener('submit', async function(e) {
         e.preventDefault();
-
-        if (!validateDates()) {
-            return;
-        }
 
         errorMessage.classList.add('hidden');
         submitBtn.disabled = true;

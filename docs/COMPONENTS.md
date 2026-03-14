@@ -220,8 +220,10 @@
 **Features:**
 - Form validation
 - Character counters
-- Date pickers
-- Real-time validation feedback
+- Duration-based date selection (1, 3, 5, 7, 14 days)
+- Segmented control UI for duration selection
+- Pinned start date (current time)
+- Real-time date preview
 
 ### Confirmation Page
 **File:** `src/backend/templates/sprint/confirmation.html`
@@ -263,6 +265,7 @@
 **Features:**
 - Form styling
 - Button styles
+- Segmented control component
 - Layout utilities
 
 ### JavaScript
@@ -272,7 +275,8 @@
 
 **Features:**
 - Character counter updates
-- Date validation
+- Duration-based date calculation
+- Real-time date preview updates
 - Form submission handling
 - Copy-to-clipboard
 

@@ -362,6 +362,42 @@ gcloud run services proxy weighin-dev-dashboard --port=8080 --region=europe-west
 - `docs/ARCHITECTURE.md` - Added security model and isolation details
 - `docs/DEPLOYMENT.md` - Added deployment and access instructions
 
+## Sprint 3.3: UX Improvement - Duration-Based Sprint Creation
+
+**Date:** March 14, 2026  
+**Status:** ✅ Complete  
+**Tests:** Manual verification
+
+**Issue:**
+- Sprint creation form required manual date/time selection for both start and end dates
+- Users had to calculate end dates manually
+- Date picker UI was cumbersome for quick sprint setup
+
+**Improvement Delivered:**
+- Replaced start/end date pickers with pinned start date (current time) and duration presets
+- Added segmented control UI for duration selection (1, 3, 5, 7, 14 days)
+- Implemented real-time date preview showing calculated start and end times
+- Simplified sprint creation flow to 2 clicks instead of manual date entry
+
+**Files Modified:**
+- `src/backend/templates/sprint/create.html` - Replaced date inputs with duration segmented control
+- `public/js/sprint-form.js` - Replaced date validation with duration-based calculation
+- `public/css/styles.css` - Added segmented control component styles
+- `docs/COMPONENTS.md` - Updated component documentation
+- `docs/DELIVERY.md` - This entry
+
+**UI Components:**
+- Segmented control with 5 duration options (1, 3, 5, 7, 14 days)
+- Blue highlight for selected duration
+- Real-time preview: "Starts: Mar 14, 2026, 5:07 PM → Ends: Mar 15, 2026, 5:07 PM"
+- Hidden fields for ISO timestamp submission
+
+**Technical Details:**
+- Start date: Pinned to current time (`new Date()`)
+- End date: Calculated as start + (duration × 24 hours)
+- Duration stored in days, converted to milliseconds for calculation
+- Maintains existing API contract (ISO timestamps)
+
 ## Cost Tracking
 
 All sprints remain within GCP free tier:
