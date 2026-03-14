@@ -1,0 +1,199 @@
+# Project Plan
+
+## Sprint Breakdown
+
+| Sprint | Duration | Focus Area | Status |
+|--------|----------|------------|--------|
+| Sprint 1 | 2 weeks | Foundation & Database | ✅ Complete |
+| Sprint 2 | 2 weeks | Sprint Creation & Admin | ✅ Complete |
+| Sprint 3 | 2 weeks | Participant Flow & Topics | ✅ Complete |
+| Sprint 4 | 2 weeks | Support System & Notes | 📋 Planned |
+| Sprint 5 | 2 weeks | Moderation & LLM | 📋 Planned |
+| Sprint 6 | 2 weeks | Production Hardening | 📋 Planned |
+
+## Current Sprint Status
+
+**Sprint 3: Complete**
+- Participant identification flow ✅
+- Email verification system ✅
+- Browser fingerprinting ✅
+- Pseudonym generation ✅
+- Topic creation (200-500 chars) ✅
+- Topic search and listing ✅
+- Duplicate detection (Jaccard similarity) ✅
+
+## Next 3 Priorities
+
+### 1. Sprint 4: Support System & Notes
+**Deliverables:**
+- Support allocation system (budget per participant)
+- Support add/remove functionality
+- Support movement between topics
+- Per-topic cap enforcement (max 2)
+- Participant note creation and editing
+- Creator note functionality
+- Participant dashboard (supports remaining, my topics)
+
+**Acceptance Criteria:**
+- Participant receives correct support budget
+- Can add 1-2 supports to a topic
+- Cannot exceed budget
+- Cannot add more than 2 supports per topic
+- Can move supports between topics
+- Support count updates in real-time
+- Can add one note per topic
+- Can edit own note
+- Creator can add creator notes
+
+### 2. Sprint 5: Moderation & LLM Integration
+**Deliverables:**
+- Reporting system (topics and notes)
+- Admin moderation panel
+- Content removal with tombstones
+- Identity reveal functionality
+- Vertex AI integration (Gemini)
+- Duplicate topic detection with embeddings
+- Topic self-flagging as duplicate
+- Topic archival by creator
+
+**Acceptance Criteria:**
+- Participant can report topic/note
+- Creator sees reports in admin panel
+- Creator can remove content (tombstone appears)
+- Creator can reveal participant identity
+- Duplicate detection suggests similar topics
+- Topic creator can flag own topic as duplicate
+- Creator can archive topics (supports returned)
+- LLM API calls are logged and monitored
+
+### 3. Sprint 6: Production Hardening
+**Deliverables:**
+- Cloud Armor WAF configuration
+- Rate limiting implementation
+- Load testing and performance optimization
+- Cloud Monitoring dashboards
+- Alerting rules
+- Disaster recovery setup (cross-region replica)
+- Backup and restore procedures
+- Security scanning and vulnerability fixes
+
+**Acceptance Criteria:**
+- WAF blocks malicious requests
+- Rate limiting prevents abuse
+- System handles 1000 concurrent users
+- API latency p95 < 500ms
+- Monitoring dashboards show all metrics
+- Alerts trigger correctly
+- Database backup/restore works
+- Failover to DR region succeeds
+- No critical security vulnerabilities
+
+## Sprint Details
+
+### Sprint 1: Foundation & Database (Complete)
+**Duration:** 2 weeks  
+**Status:** ✅ Complete
+
+**Deliverables:**
+- Firestore schema implementation
+- API scaffolding (Python FastAPI)
+- Authentication middleware (admin tokens, session tokens)
+- Basic CRUD endpoints for sprints
+- Health check endpoints
+
+**Tests:** 38/38 passing
+
+### Sprint 2: Sprint Creation & Admin (Complete)
+**Duration:** 2 weeks  
+**Status:** ✅ Complete
+
+**Deliverables:**
+- Sprint creation form UI
+- Admin dashboard
+- Sprint editing (before start date)
+- Lifecycle state management
+- E2E browser tests
+
+**Tests:** 26/26 passing
+
+### Sprint 3: Participant Flow & Topics (Complete)
+**Duration:** 2 weeks  
+**Status:** ✅ Complete
+
+**Deliverables:**
+- Participant identification flow
+- Email verification system
+- Browser fingerprinting
+- Pseudonym generation
+- Topic creation with character counter
+- Topic display and listing
+- Topic search functionality
+- Duplicate detection (Jaccard similarity)
+
+**Tests:** 30/30 integration tests passing, 128/132 unit tests passing (97%)
+
+### Sprint 4: Support System & Notes (Planned)
+**Duration:** 2 weeks  
+**Status:** 📋 Planned
+
+**Deliverables:**
+- Support allocation system
+- Support add/remove functionality
+- Support movement between topics
+- Per-topic cap enforcement (max 2)
+- Participant note creation and editing
+- Creator note functionality
+- Participant dashboard
+
+**Estimated Tests:** 55 tests
+
+### Sprint 5: Moderation & LLM Integration (Planned)
+**Duration:** 2 weeks  
+**Status:** 📋 Planned
+
+**Deliverables:**
+- Reporting system
+- Admin moderation panel
+- Content removal with tombstones
+- Identity reveal functionality
+- Vertex AI integration (Gemini)
+- Duplicate topic detection with embeddings
+- Topic self-flagging as duplicate
+- Topic archival by creator
+
+**Estimated Tests:** 63 tests
+
+### Sprint 6: Production Hardening (Planned)
+**Duration:** 2 weeks  
+**Status:** 📋 Planned
+
+**Deliverables:**
+- Cloud Armor WAF configuration
+- Rate limiting implementation
+- Load testing and performance optimization
+- Cloud Monitoring dashboards
+- Alerting rules
+- Disaster recovery setup
+- Backup and restore procedures
+- Security scanning and vulnerability fixes
+
+**Estimated Tests:** 46 tests
+
+## Success Metrics
+
+Each sprint must achieve:
+- **Test pass rate:** ≥ 95%
+- **Code coverage:** ≥ 80% for new code
+- **Performance:** All endpoints < 1s response time
+- **Security:** No critical or high vulnerabilities
+- **Documentation:** All features documented
+
+## UAT Process
+
+Each sprint ends with a UAT session:
+1. Review the test plan
+2. Watch tests execute live
+3. Review logs and output
+4. Inspect artifacts (screenshots, videos, reports)
+5. Verify acceptance criteria
+6. Sign off or request fixes
