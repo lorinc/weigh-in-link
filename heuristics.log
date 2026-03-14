@@ -188,3 +188,114 @@
   * docs/DELIVERY.md - Added Sprint 3.2 entry
 - COMMIT: feat/dev-dashboard-cloud-run-iam branch, commit 1da9f2f
 - STATUS: Deployed to staging, ready for manual testing
+
+2026-03-14 22:34 - FIRESTORE TRANSACTION READ-AFTER-WRITE BUG FIX
+- CONTEXT: User still getting error after DELETE fix - actual error was 500 on POST (addSupport), not DELETE
+- ROOT CAUSE ANALYSIS:
+  * Original code structure in add_support() transaction:
+    1. Line 143: transaction.set(allocation_ref, ...) - WRITE to allocation document
+    2. Line 146: topic_ref.get(transaction=transaction) - READ topic document to get current support_count
+    3. Line 150: transaction.update(topic_ref, ...) - WRITE to topic document
+  * Firestore transaction constraint: ALL reads must occur BEFORE ANY writes
+  * Why this constraint exists: Firestore uses optimistic concurrency control
+    - Reads establish a snapshot of data at transaction start
+    - Writes are buffered and applied atomically at commit
+    - Reading after writing would require re-reading potentially modified data
+    - This violates the snapshot isolation guarantee
+  * Error thrown: "google.cloud.firestore_v1._helpers.ReadAfterWriteError: Attempted read after write in a transaction"
+  * Impact: Every attempt to add support (click thumbs up) resulted in 500 Internal Server Error
+- WHY THE BUG EXISTED:
+  * The code was logically structured to "update allocation first, then update topic count"
+  * But Firestore requires reads first, regardless of logical flow
+  * The topic support count read was placed after allocation write for code clarity
+  * This worked in local testing with emulator (may have different validation)
+  * Only failed in production with real Firestore
+- LESSON LEARNED: Always check Cloud Run logs for actual errors, don't assume based on symptoms
+  * The JSON parsing error message was misleading - actual error was 500 Internal Server Error
+  * Browser console showed it was POST /supports (add), not DELETE (remove)
+  * Firestore transaction pattern: Read all data first, then write all changes
+  * Never do: write → read → write. Always do: read → read → write → write
+  * Test with real Firestore, not just emulator, for transaction validation
+- FIX APPLIED:
+  * Moved topic_ref.get() to line 136 (before any writes)
+  * Kept transaction.set() and transaction.update() after all reads
+  * Transaction now follows: read topic → write allocation → write topic
+  * File changed: src/backend/services/support_service.py
+- DEPLOYMENT: Deployed to staging as revision weighin-backend-staging-00021-49g
+
+2026-03-14 22:07 - DELETE ENDPOINT JSON BODY MISMATCH (FALSE LEAD)
+- CONTEXT: User reported "Unexpected token 'I', "Internal S"... is not valid JSON" error when clicking thumbs up
+- MISTAKE: Fixed DELETE endpoint but didn't verify the actual error was on DELETE
+  * Modified code without committing/deploying first time
+  * Deployed without the fix, then deployed with fix
+  * But the actual error was on POST (addSupport), not DELETE (removeSupport)
+- LESSON LEARNED: Always verify which endpoint is actually failing before fixing
+  * Check browser console to see the actual failing request
+  * Check Cloud Run logs to see the actual server error
+  * Don't assume the error location based on user description alone
+
+2026-03-14 21:52 - SPRINT 4 FRONTEND IMPLEMENTATION COMPLETE
+- CONTEXT: Backend APIs for supports and notes were deployed to staging but frontend UI was not connected
+- LESSON LEARNED: Always check FUNCTIONAL_SPEC.md and DATA_MODEL.md before implementing features
+  * Reviewed functional spec to understand UX requirements (support slots, notes modal, session persistence)
+  * Verified backend implementation matched spec before starting frontend work
+  * This prevented implementing incorrect behavior or missing requirements
+- FRONTEND IMPLEMENTATION:
+  * Support system with 👍 emoji icons (2 slots per topic)
+  * Dynamic visibility: Second slot appears only after first support or if tokens available
+  * Visual feedback: Opacity (30% inactive, 100% active), tooltips for guidance
+  * Real-time budget updates after add/remove operations
+  * Notes modal: Full-page overlay (90vh height) with topic context at top
+  * Creator notes pinned at top with blue background
+  * Participant notes in random order (backend handles randomization)
+  * User's own note highlighted with green background
+  * Character counter (0/300) with real-time updates
+  * Save/Update button with dynamic icon (up arrow for new, pencil for edit)
+  * Session persistence for unsaved drafts using sessionStorage
+  * Drafts restored when reopening modal, cleared on successful save
+  * Relative timestamps (e.g., "5m ago", "2h ago", "3d ago")
+  * Edit count indicator on modified notes
+- API INTEGRATION:
+  * GET /api/v1/sprints/{sprint_id}/supports/budget - Load support budget on identification
+  * GET /api/v1/sprints/{sprint_id}/supports/my-allocations - Track user's allocations
+  * POST /api/v1/sprints/{sprint_id}/topics/{topic_id}/supports - Add supports
+  * DELETE /api/v1/sprints/{sprint_id}/topics/{topic_id}/supports - Remove supports
+  * GET /api/v1/sprints/{sprint_id}/topics/{topic_id}/notes - Load all notes for topic
+  * POST /api/v1/sprints/{sprint_id}/topics/{topic_id}/notes - Create participant note
+  * PUT /api/v1/sprints/{sprint_id}/topics/{topic_id}/notes - Update participant note
+- JAVASCRIPT FUNCTIONS ADDED:
+  * loadSupportBudget() - Fetch and display remaining supports
+  * loadMyAllocations() - Track which topics user has supported
+  * toggleSupport(topicId, slot) - Handle support add/remove logic
+  * addSupport(topicId, count) - API call to add supports
+  * removeSupport(topicId, count) - API call to remove supports
+  * openNotesModal(topicId, topicText) - Open notes modal with context
+  * closeNotesModal() - Save draft and close modal
+  * loadTopicNotes(topicId) - Fetch notes from API
+  * renderNotes(data, topicId) - Render creator and participant notes
+  * handleSaveNote() - Create or update participant note
+  * loadNoteDraftsFromSession() - Restore drafts from sessionStorage
+  * saveNoteDraftToSession(topicId, text) - Persist draft
+  * clearNoteDraft(topicId) - Remove draft after save
+  * formatDate(dateString) - Convert timestamps to relative format
+  * updateNoteCharCount() - Update character counter display
+- STATE MANAGEMENT:
+  * supportsRemaining - Tracks available support budget
+  * myAllocations - Object mapping topic_id to support_count
+  * currentNotesTopicId - Currently open notes modal topic
+  * noteDrafts - Object mapping topic_id to unsaved note text
+- FILES MODIFIED:
+  * src/backend/templates/sprint/view.html - Added notes modal HTML and complete JavaScript implementation
+  * docs/DELIVERY.md - Updated Sprint 4 status to complete with frontend details
+  * docs/PROJECT_PLAN.md - Updated Sprint 4 status and next priorities
+  * heuristics.log - This entry
+- DOCUMENTATION UPDATED:
+  * DELIVERY.md: Sprint 4 marked complete, frontend implementation details added
+  * PROJECT_PLAN.md: Sprint 4 status updated, current sprint changed to Sprint 5
+  * Sprint summary table updated (Sprint 4: ✅ Complete)
+- NEXT STEPS:
+  * Test end-to-end functionality on staging environment
+  * Verify support add/remove operations work correctly
+  * Test notes modal create/edit flow
+  * Confirm session persistence for note drafts
+  * Commit changes with updated documentation
