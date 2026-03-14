@@ -216,16 +216,23 @@ class TestRateLimiting:
     
     def test_check_rate_limit_allows_first_request(self):
         """Should allow first verification request"""
+        # Use unique email to avoid state pollution from other tests
+        import uuid
+        unique_email = f"user-{uuid.uuid4()}@example.com"
+        unique_sprint = f"sprint-{uuid.uuid4()}"
+        
         allowed = EmailVerificationService.check_rate_limit(
-            email="user@example.com",
-            sprint_id="sprint123"
+            email=unique_email,
+            sprint_id=unique_sprint
         )
         assert allowed is True
     
     def test_check_rate_limit_blocks_rapid_requests(self):
         """Should block rapid successive requests"""
-        email = "user@example.com"
-        sprint_id = "sprint123"
+        # Use unique identifiers to avoid state pollution
+        import uuid
+        email = f"user-{uuid.uuid4()}@example.com"
+        sprint_id = f"sprint-{uuid.uuid4()}"
         
         # First request should be allowed
         allowed1 = EmailVerificationService.check_rate_limit(email, sprint_id)

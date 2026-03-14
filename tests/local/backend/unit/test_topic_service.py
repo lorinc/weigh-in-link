@@ -239,9 +239,14 @@ class TestRateLimiting:
     
     def test_check_rate_limit_allows_first_topic(self):
         """Should allow first topic creation"""
+        # Use unique identifiers to avoid state pollution
+        import uuid
+        unique_participant = f"participant-{uuid.uuid4()}"
+        unique_sprint = f"sprint-{uuid.uuid4()}"
+        
         allowed = TopicService.check_rate_limit(
-            participant_id="participant123",
-            sprint_id="sprint123"
+            participant_id=unique_participant,
+            sprint_id=unique_sprint
         )
         assert allowed is True
     

@@ -175,17 +175,22 @@ class TestParticipantIdentification:
     """Test complete identification flow"""
     
     def test_identify_participant_new_user(self):
-        """Should create new participant for new fingerprint"""
+        """Should create new participant and return session token"""
+        # Use unique identifiers to avoid state pollution
+        import uuid
+        unique_sprint = f"sprint-{uuid.uuid4()}"
+        unique_fingerprint = str(uuid.uuid4())
+        
         identification_data = {
-            "sprint_id": "sprint123",
+            "sprint_id": unique_sprint,
             "name": "John Doe",
             "email": None,
             "fingerprint_data": {
                 "user_agent": "Mozilla/5.0...",
                 "screen_resolution": "1920x1080",
                 "timezone": "America/New_York",
-                "canvas_hash": "abc123",
-                "webgl_hash": "def456"
+                "canvas_hash": unique_fingerprint,
+                "webgl_hash": unique_fingerprint
             }
         }
         result = ParticipantService.identify_participant(identification_data)
