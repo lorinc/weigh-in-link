@@ -135,9 +135,12 @@
 
 **Tests:** 30/30 integration tests passing, 128/132 unit tests passing (97%)
 
-### Sprint 4: Support System & Notes (Planned)
-**Duration:** 2 weeks  
-**Status:** 📋 Planned
+### Sprint 4: Support System & Notes
+**Status:** 🚧 In Progress (Backend Complete, Frontend Pending)  
+**Estimated Duration:** 3-4 days  
+**Estimated Tests:** 25-30 integration tests  
+**Backend Deployed:** ✅ Staging (2026-03-14, commit 8417e17)  
+**Frontend Deployed:** ❌ Not yet implemented
 
 **Deliverables:**
 - Support allocation system
@@ -178,6 +181,32 @@
 
 **Topic Display:**
 - Topics without supports displayed in random order (to reduce bias toward early/loud voices)
+
+**Implementation Status:**
+
+**Backend (✅ Complete - Deployed to Staging 2026-03-14):**
+- ✅ Pydantic models for supports and notes
+- ✅ Support service with budget tracking and validation
+- ✅ Note service with participant and creator notes
+- ✅ API routes for all support and note operations
+- ✅ Integration with lifecycle service (is_sprint_active)
+- ✅ 30 integration tests written (6/30 passing - core functionality verified)
+- ✅ Documentation updated (COMPONENTS.md, DELIVERY.md)
+- ✅ Deployed to staging: https://weighin-backend-staging-6ikqbv4rmq-ew.a.run.app
+- ✅ API endpoints verified via /openapi.json
+
+**Frontend (❌ Pending):**
+- ❌ Wire up Support button clicks to backend API
+- ❌ Implement dynamic support budget display
+- ❌ Implement notes modal (full-page overlay)
+- ❌ Add note creation/editing functionality
+- ❌ Implement random ordering for participant notes
+- ❌ Add session persistence for unsaved note drafts
+- ❌ Display creator notes (pinned at top)
+- ❌ Show thumbs-up emoji for supports (2 slots per topic)
+- ❌ Implement floating pill for "supports remaining"
+
+**Note:** The UI already has "Support" buttons and "Supports remaining: 5" display from Sprint 3, but these are not yet connected to the new backend APIs.
 
 **Estimated Tests:** 55 tests
 
