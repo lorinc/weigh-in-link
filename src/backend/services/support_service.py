@@ -227,6 +227,12 @@ class SupportService:
         def update_in_transaction(transaction, allocation_ref, topic_ref):
             now = datetime.utcnow()
             
+            # Read topic data FIRST (before any writes) to avoid ReadAfterWriteError
+            topic_snapshot = topic_ref.get(transaction=transaction)
+            current_topic_count = topic_snapshot.to_dict().get('support_count', 0)
+            new_topic_count = max(0, current_topic_count - support_count)
+            
+            # Now perform writes
             if new_allocation == 0:
                 # Remove allocation document if no supports remain
                 transaction.delete(allocation_ref)
@@ -238,10 +244,6 @@ class SupportService:
                 })
             
             # Update topic support count
-            topic_snapshot = topic_ref.get(transaction=transaction)
-            current_topic_count = topic_snapshot.to_dict().get('support_count', 0)
-            new_topic_count = max(0, current_topic_count - support_count)
-            
             transaction.update(topic_ref, {
                 'support_count': new_topic_count,
                 'last_activity_at': now

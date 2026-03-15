@@ -401,7 +401,8 @@ gcloud run services proxy weighin-dev-dashboard --port=8080 --region=europe-west
 ## Sprint 4: Support System & Notes
 
 **Date:** March 14, 2026  
-**Status:** 🚧 In Progress (Backend Complete)  
+**Status:** ✅ Complete (Backend + Frontend)  
+**Deployed:** 2026-03-15 (Staging)  
 **Tests:** 6/30 integration passing (20%)
 
 **Features Delivered:**

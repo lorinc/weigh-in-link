@@ -72,7 +72,8 @@ uvicorn main:app --reload
 - **Purpose:** Pre-production testing
 - **Database:** Firestore (staging instance)
 - **Backend:** Cloud Run (staging)
-- **URL:** https://weighin-link-staging-[hash].run.app
+- **Service Name:** `weighin-backend-staging`
+- **URL:** https://weighin-backend-staging-[hash].europe-west1.run.app
 - **Region:** europe-west1
 
 **Deploy:**
@@ -84,6 +85,7 @@ uvicorn main:app --reload
 - **Purpose:** Live production environment
 - **Database:** Firestore (production instance)
 - **Backend:** Cloud Run (production)
+- **Service Name:** `weighin-backend`
 - **URL:** https://weighin.link
 - **Region:** europe-west1
 
@@ -192,6 +194,10 @@ gcloud run services update weighin-backend \
 
 ### View Service Details
 ```bash
+# Staging
+gcloud run services describe weighin-backend-staging --region=europe-west1
+
+# Production
 gcloud run services describe weighin-backend --region=europe-west1
 ```
 
@@ -366,18 +372,27 @@ gcloud monitoring time-series list \
 
 ### Rollback to Previous Revision
 ```bash
-# List revisions
+# List revisions (staging)
+gcloud run revisions list --service=weighin-backend-staging --region=europe-west1
+
+# List revisions (production)
 gcloud run revisions list --service=weighin-backend --region=europe-west1
 
-# Rollback to specific revision
-gcloud run services update-traffic weighin-backend \
+# Rollback to specific revision (replace SERVICE_NAME with weighin-backend-staging or weighin-backend)
+gcloud run services update-traffic SERVICE_NAME \
   --region=europe-west1 \
   --to-revisions=[REVISION_NAME]=100
 ```
 
 ### Emergency Rollback
 ```bash
-# Immediate rollback to previous stable version
+# Immediate rollback to previous stable version (staging)
+gcloud run services update-traffic weighin-backend-staging \
+  --region=europe-west1 \
+  --to-latest=false \
+  --to-revisions=weighin-backend-staging-[PREVIOUS_REVISION]=100
+
+# Immediate rollback to previous stable version (production)
 gcloud run services update-traffic weighin-backend \
   --region=europe-west1 \
   --to-latest=false \
