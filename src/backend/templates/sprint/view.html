@@ -563,22 +563,38 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
+let supportButtonsDisabled = false;
+
 async function toggleSupport(topicId, slot) {
     if (!sessionToken) {
         showIdentificationModal();
         return;
     }
     
-    const currentSupports = myAllocations[topicId] || 0;
+    // Prevent rapid duplicate requests
+    if (supportButtonsDisabled) {
+        return;
+    }
     
-    // Determine action: add or remove
-    if (currentSupports >= slot) {
-        // Remove support
-        await removeSupport(topicId, 1);
-    } else {
-        // Add support
-        const toAdd = slot - currentSupports;
-        await addSupport(topicId, toAdd);
+    supportButtonsDisabled = true;
+    
+    try {
+        const currentSupports = myAllocations[topicId] || 0;
+        
+        // Determine action: add or remove
+        if (currentSupports >= slot) {
+            // Remove support
+            await removeSupport(topicId, 1);
+        } else {
+            // Add support
+            const toAdd = slot - currentSupports;
+            await addSupport(topicId, toAdd);
+        }
+    } finally {
+        // Re-enable buttons after 1 second
+        setTimeout(() => {
+            supportButtonsDisabled = false;
+        }, 1000);
     }
 }
 
