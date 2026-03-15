@@ -1,0 +1,28 @@
+2026-03-15 14:29 - Comments Button JavaScript Syntax Error
+
+SYMPTOM:
+- Clicking "Comments" link gives: "Uncaught SyntaxError: expected expression, got '}'"
+- Error location: Q41T5ANemQxNvS06r0PE:2:1 (client-side)
+
+SERVER LOGS:
+- No server errors, all requests return 200/201
+- This is a client-side JavaScript syntax error
+
+ROOT CAUSE:
+- File: src/backend/templates/sprint/view.html, line 531
+- Code: onclick="openNotesModal('${topic.topic_id}', ${escapeHtml(JSON.stringify(topic.body))})"
+- Problem: escapeHtml() converts quotes to HTML entities (&quot;)
+- Result: Invalid JavaScript syntax in onclick attribute
+- Example: onclick="openNotesModal('abc', &quot;text&quot;)" - the &quot; is not valid JS
+
+SOLUTION OPTIONS:
+1. Pass only topic_id, retrieve body from topics array in openNotesModal()
+2. Use data attributes instead of inline onclick
+3. Properly escape for JavaScript context (not HTML context)
+
+RECOMMENDED FIX: Option 1 (simplest, most maintainable)
+- Change: onclick="openNotesModal('${topic.topic_id}', ${escapeHtml(JSON.stringify(topic.body))})"
+- To: onclick="openNotesModal('${topic.topic_id}')"
+- Modify openNotesModal() to find topic body from topics array
+
+NEXT STEP: Implement fix

@@ -349,6 +349,19 @@
 - Validation
 - Lock after start date
 
+### Sprint View
+**File:** `src/backend/templates/sprint/view.html`
+
+**Purpose:** Participant/visitor view of sprint
+
+**Features:**
+- Topic list with support counts
+- Support buttons (👍 icons, max 2 per topic)
+- Support budget display
+- Notes modal for viewing/editing participant notes
+- 1-second button disable after click to prevent duplicate requests
+- Session-based draft persistence for notes
+
 ## Static Assets
 
 ### CSS

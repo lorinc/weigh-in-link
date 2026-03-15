@@ -240,6 +240,9 @@ While the sprint is open, a participant may:
 - **Move support** — Remove from one topic and add to another
 - **View allocation** — See where all their supports are currently placed
 
+**Button behavior:**
+- Support buttons disable for 1 second after click to prevent duplicate requests
+
 ### Support Visibility
 Each topic displays:
 - **Total support count** — Sum of all supports from all participants

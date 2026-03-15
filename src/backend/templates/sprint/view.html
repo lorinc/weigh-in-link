@@ -269,6 +269,7 @@ let supportsRemaining = SUPPORT_BUDGET;
 let myAllocations = {}; // { topic_id: support_count }
 let currentNotesTopicId = null;
 let noteDrafts = {}; // { topic_id: draft_text }
+let currentTopics = []; // { topic_id: topic_data }
 
 // Load topics and check session on page load
 document.addEventListener('DOMContentLoaded', () => {
@@ -494,7 +495,8 @@ async function loadTopics() {
         if (!response.ok) throw new Error('Failed to load topics');
         
         const data = await response.json();
-        renderTopics(data.topics || []);
+        currentTopics = data.topics || [];
+        renderTopics(currentTopics);
         
     } catch (error) {
         console.error('Failed to load topics:', error);
@@ -528,7 +530,7 @@ function renderTopics(topics) {
                     <div class="flex items-center space-x-4 text-sm text-gray-500">
                         <span>by ${escapeHtml(topic.pseudonym)}</span>
                         <span>${topic.support_count} supports</span>
-                        <button onclick="openNotesModal('${topic.topic_id}', ${escapeHtml(JSON.stringify(topic.body))})" class="text-primary hover:underline">Comments</button>
+                        <button onclick="openNotesModal('${topic.topic_id}')" class="text-primary hover:underline">Comments</button>
                     </div>
                 </div>
                 ${SPRINT_STATE === 'active' && sessionToken ? `
@@ -644,15 +646,22 @@ async function removeSupport(topicId, count) {
     }
 }
 
-function openNotesModal(topicId, topicText) {
+function openNotesModal(topicId) {
     if (!sessionToken) {
         showIdentificationModal();
         return;
     }
     
+    // Find topic from currentTopics array
+    const topic = currentTopics.find(t => t.topic_id === topicId);
+    if (!topic) {
+        console.error('Topic not found:', topicId);
+        return;
+    }
+    
     currentNotesTopicId = topicId;
     document.getElementById('notesModal').classList.remove('hidden');
-    document.getElementById('notesTopicText').textContent = topicText;
+    document.getElementById('notesTopicText').textContent = topic.body;
     
     // Restore draft if exists
     const draft = noteDrafts[topicId] || '';

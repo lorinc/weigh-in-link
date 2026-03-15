@@ -368,3 +368,76 @@
   * Test notes modal create/edit flow
   * Confirm session persistence for note drafts
   * Commit changes with updated documentation
+
+2026-03-15 11:04 - DELETE SUPPORT ENDPOINT FIRESTORE TRANSACTION BUG
+- CONTEXT: User reported 500 Internal Server Error when removing support (clicking thumbs down)
+- ERROR IN LOGS: "google.cloud.firestore_v1._helpers.ReadAfterWriteError: Attempted read after write in a transaction"
+- ROOT CAUSE ANALYSIS:
+  * File: src/backend/services/support_service.py, remove_support() method
+  * Transaction structure violation at lines 230-248:
+    1. Line 232-238: WRITE operations (transaction.delete or transaction.update on allocation_ref)
+    2. Line 241: READ operation (topic_ref.get(transaction=transaction))
+    3. Line 245-248: WRITE operation (transaction.update on topic_ref)
+  * Firestore constraint: ALL reads must occur BEFORE ANY writes in a transaction
+  * This is the SAME bug pattern as the add_support() bug fixed on 2026-03-14
+- WHY THIS BUG EXISTED:
+  * Code was logically structured to "update allocation first, then read topic count, then update topic"
+  * But Firestore requires reads first, regardless of logical flow
+  * The topic support count read was placed after allocation write for code clarity
+  * This pattern was copied/repeated in both add_support() and remove_support()
+- LESSON LEARNED:
+  * ALWAYS structure Firestore transactions as: read all → write all
+  * Never interleave reads and writes: ❌ write → read → write
+  * Always use pattern: ✅ read → read → write → write
+  * When fixing a transaction bug, check ALL transaction code for same pattern
+  * The add_support() fix should have prompted checking remove_support() for same issue
+- FIX APPLIED:
+  * Moved topic_ref.get() to line 231 (BEFORE any writes)
+  * Transaction now correctly follows: read topic → write allocation → write topic
+  * File: src/backend/services/support_service.py, lines 226-252
+  * Added comment: "# Read topic data FIRST (before any writes) to avoid ReadAfterWriteError"
+- DEPLOYMENT STATUS: ✅ Deployed to staging
+  * Commit: c7394da (fix/sprint4-support-system-frontend branch)
+  * Revision: weighin-backend-staging-00027-czw
+  * Deployed: 2026-03-15 12:31 UTC
+- VERIFICATION NEEDED: Test remove support operation on staging
+- DEBUGGING PROTOCOL ESTABLISHED:
+  * Created memory rule: "Disciplined Debugging Protocol - No Heuristic Pollution"
+  * Workflow: Exploration phase → Attempt tracking → Clean implementation → Heuristics update
+  * Key principle: Revert failed attempts, never leave trial-and-error code in codebase
+  * Use /start-exploration and /implement-clean-fix workflows
+
+2026-03-15 14:29 - COMMENTS BUTTON JAVASCRIPT SYNTAX ERROR
+- CONTEXT: User reported "Uncaught SyntaxError: expected expression, got '}'" when clicking Comments link
+- ERROR LOCATION: Client-side JavaScript, not server error (logs showed all 200/201 responses)
+- ROOT CAUSE ANALYSIS:
+  * File: src/backend/templates/sprint/view.html, line 531
+  * Code: onclick="openNotesModal('${topic.topic_id}', ${escapeHtml(JSON.stringify(topic.body))})"
+  * Problem: escapeHtml() converts quotes to HTML entities (&quot;)
+  * Result: Invalid JavaScript syntax in onclick attribute
+  * Example broken output: onclick="openNotesModal('abc', &quot;text&quot;)"
+  * The &quot; entity is not valid JavaScript syntax
+- WHY THIS BUG EXISTED:
+  * Mixing HTML escaping with JavaScript context
+  * escapeHtml() is for HTML content, not JavaScript string literals
+  * Inline onclick handlers require JavaScript-valid syntax
+  * JSON.stringify() already produces valid JSON, but HTML escaping breaks it
+- LESSON LEARNED:
+  * Never use HTML escaping functions on JavaScript code in onclick attributes
+  * Inline event handlers are JavaScript context, not HTML context
+  * Better pattern: Pass minimal data (IDs), retrieve full data from stored state
+  * Alternative: Use data attributes + addEventListener instead of inline onclick
+- FIX APPLIED:
+  * Added global variable: let currentTopics = []
+  * Modified loadTopics() to store topics: currentTopics = data.topics || []
+  * Changed onclick to pass only topic_id: onclick="openNotesModal('${topic.topic_id}')"
+  * Modified openNotesModal(topicId) signature (removed topicText parameter)
+  * Added topic lookup: const topic = currentTopics.find(t => t.topic_id === topicId)
+  * Added error handling if topic not found
+  * File: src/backend/templates/sprint/view.html, lines 272, 498, 533, 649-664
+- DEPLOYMENT:
+  * Commit: de4f5ce (fix/sprint4-support-system-frontend branch)
+  * Revision: weighin-backend-staging-00028-76b
+  * Deployed: 2026-03-15 14:36 UTC
+  * All health checks passed
+- VERIFICATION NEEDED: Test Comments button on staging
