@@ -3,130 +3,136 @@
 {% block title %}Create Sprint - Weigh-In Sprint{% endblock %}
 
 {% block content %}
-<div class="max-w-3xl mx-auto">
-    <div class="bg-white rounded-lg shadow-md p-8">
-        <h2 class="text-3xl font-bold text-gray-900 mb-2">Create a Weigh-In Sprint</h2>
-        <p class="text-gray-600 mb-8">Set up a time-boxed feedback collection campaign in minutes.</p>
+<div class="max-w-7xl mx-auto">
+    <!-- Editable Title at Top -->
+    <div class="max-w-3xl mb-4">
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-2">
+            <span class="text-3xl font-bold text-gray-900 whitespace-nowrap">Weigh in:</span>
+            <input 
+                type="text" 
+                id="titleInput" 
+                maxlength="100"
+                class="text-3xl font-bold text-gray-400 italic bg-white border-2 border-gray-300 rounded px-3 py-1 focus:border-primary focus:outline-none flex-1"
+                placeholder="Your Sprint Title"
+            >
+        </div>
+    </div>
 
-        <form id="sprintForm" class="space-y-6">
-            <!-- Sprint Title -->
-            <div>
-                <label for="title" class="block text-sm font-medium text-gray-700 mb-2">
-                    Sprint Title <span class="text-red-500">*</span>
-                </label>
-                <input 
-                    type="text" 
-                    id="title" 
-                    name="title" 
-                    maxlength="100"
-                    required
-                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-                    placeholder="e.g., Q1 Product Feedback"
-                >
-                <div class="mt-1 flex justify-between">
-                    <span class="text-xs text-gray-500">Short name for your sprint</span>
-                    <span id="titleCounter" class="text-xs text-gray-500">0/100</span>
-                </div>
+    <!-- Welcome Message (immediately after title) -->
+    <div class="max-w-3xl mb-4">
+        <textarea 
+            id="welcome_message" 
+            name="welcome_message" 
+            maxlength="500"
+            required
+            class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-primary focus:outline-none text-sm resize-none overflow-hidden"
+            placeholder="Explain the purpose of this sprint to participants..."
+            style="min-height: 100px;"
+        >Learning what a community truly needs and ensuring everyone is heard is a challenge, which is why we're launching this campaign. If successful, we hope to make this a regular occurrence. Your contributions are anonymous, though any content violating community standards will be hidden until corrected. Please be kind to one another and to us, and keep this link within our community.</textarea>
+    </div>
+
+    <!-- Sprint Duration (immediately after welcome message) -->
+    <div class="max-w-3xl mb-4">
+        <p class="text-xs text-gray-500 mb-3">Sprint starts now and runs for:</p>
+        <div class="flex items-center gap-3">
+            <div class="segmented-control">
+                <input type="radio" id="duration-1" name="duration" value="1" class="sr-only" checked>
+                <label for="duration-1" class="segmented-control-option">1 day</label>
+                
+                <input type="radio" id="duration-3" name="duration" value="3" class="sr-only">
+                <label for="duration-3" class="segmented-control-option">3 days</label>
+                
+                <input type="radio" id="duration-5" name="duration" value="5" class="sr-only">
+                <label for="duration-5" class="segmented-control-option">5 days</label>
+                
+                <input type="radio" id="duration-7" name="duration" value="7" class="sr-only">
+                <label for="duration-7" class="segmented-control-option">7 days</label>
+                
+                <input type="radio" id="duration-14" name="duration" value="14" class="sr-only">
+                <label for="duration-14" class="segmented-control-option">14 days</label>
+            </div>
+            <p class="text-xs text-gray-500">
+                <span id="datePreview"></span>
+            </p>
+        </div>
+        <input type="hidden" id="starts_at" name="starts_at">
+        <input type="hidden" id="ends_at" name="ends_at">
+    </div>
+
+    <!-- Votes per Participant (immediately after duration) -->
+    <div class="max-w-3xl mb-6">
+        <p class="text-xs text-gray-500 mb-3">Votes per participant:</p>
+        <div class="segmented-control">
+            <input type="radio" id="votes-1" name="support_budget" value="1" class="sr-only">
+            <label for="votes-1" class="segmented-control-option">1</label>
+            
+            <input type="radio" id="votes-3" name="support_budget" value="3" class="sr-only">
+            <label for="votes-3" class="segmented-control-option">3</label>
+            
+            <input type="radio" id="votes-5" name="support_budget" value="5" class="sr-only" checked>
+            <label for="votes-5" class="segmented-control-option">5</label>
+            
+            <input type="radio" id="votes-7" name="support_budget" value="7" class="sr-only">
+            <label for="votes-7" class="segmented-control-option">7</label>
+            
+            <input type="radio" id="votes-12" name="support_budget" value="12" class="sr-only">
+            <label for="votes-12" class="segmented-control-option">12</label>
+        </div>
+    </div>
+
+    <!-- Form Container -->
+    <div class="max-w-3xl">
+        <div class="bg-white rounded-lg shadow-md p-4">
+            <form id="sprintForm">
+                <!-- Sprint Title (hidden, synced from top input) -->
+                <input type="hidden" id="title" name="title" required>
+
+                    <!-- Admin Email -->
+                    <div class="mb-4">
+                        <label for="admin_email" class="block text-sm font-medium text-gray-700 mb-2">
+                            Provide your email for admin rights and sprint summary:
+                        </label>
+                        <input 
+                            type="email" 
+                            id="admin_email" 
+                            name="admin_email"
+                            class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-primary focus:outline-none"
+                            placeholder="your.email@example.com"
+                        >
+                    </div>
+
+                    <!-- Email Verification -->
+                    <div class="flex items-center">
+                        <input 
+                            type="checkbox" 
+                            id="email_verification_required" 
+                            name="email_verification_required"
+                            class="w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary flex-shrink-0"
+                        >
+                        <div class="ml-3">
+                            <label for="email_verification_required" class="text-sm font-medium text-gray-700">
+                                Participants must verify their email
+                            </label>
+                            <p class="text-xs text-gray-500">Balancing security and ease of participation</p>
+                        </div>
+                    </div>
+
+                    <!-- Error Display -->
+                    <div id="errorMessage" class="hidden bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mt-4"></div>
+                </form>
             </div>
 
-            <!-- Welcome Message -->
-            <div>
-                <label for="welcome_message" class="block text-sm font-medium text-gray-700 mb-2">
-                    Welcome Message <span class="text-red-500">*</span>
-                </label>
-                <textarea 
-                    id="welcome_message" 
-                    name="welcome_message" 
-                    rows="4"
-                    maxlength="500"
-                    required
-                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-                    placeholder="Explain the purpose of this sprint to participants..."
-                ></textarea>
-                <div class="mt-1 flex justify-between">
-                    <span class="text-xs text-gray-500">Brief intro explaining the purpose</span>
-                    <span id="welcomeCounter" class="text-xs text-gray-500">0/500</span>
-                </div>
-            </div>
-
-            <!-- Sprint Duration -->
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">
-                    Sprint Duration <span class="text-red-500">*</span>
-                </label>
-                <p class="text-xs text-gray-500 mb-3">Sprint starts now and runs for:</p>
-                <div class="segmented-control">
-                    <input type="radio" id="duration-1" name="duration" value="1" class="sr-only" checked>
-                    <label for="duration-1" class="segmented-control-option">1 day</label>
-                    
-                    <input type="radio" id="duration-3" name="duration" value="3" class="sr-only">
-                    <label for="duration-3" class="segmented-control-option">3 days</label>
-                    
-                    <input type="radio" id="duration-5" name="duration" value="5" class="sr-only">
-                    <label for="duration-5" class="segmented-control-option">5 days</label>
-                    
-                    <input type="radio" id="duration-7" name="duration" value="7" class="sr-only">
-                    <label for="duration-7" class="segmented-control-option">7 days</label>
-                    
-                    <input type="radio" id="duration-14" name="duration" value="14" class="sr-only">
-                    <label for="duration-14" class="segmented-control-option">14 days</label>
-                </div>
-                <input type="hidden" id="starts_at" name="starts_at">
-                <input type="hidden" id="ends_at" name="ends_at">
-                <p class="text-xs text-gray-500 mt-3">
-                    <span id="datePreview"></span>
-                </p>
-            </div>
-
-            <!-- Support Budget -->
-            <div>
-                <label for="support_budget" class="block text-sm font-medium text-gray-700 mb-2">
-                    Support Budget per Participant
-                </label>
-                <input 
-                    type="number" 
-                    id="support_budget" 
-                    name="support_budget" 
-                    min="1" 
-                    max="10" 
-                    value="5"
-                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-                >
-                <p class="mt-1 text-xs text-gray-500">Number of supports each participant can allocate (1-10, default: 5)</p>
-            </div>
-
-            <!-- Email Verification -->
-            <div class="flex items-start">
-                <div class="flex items-center h-5">
-                    <input 
-                        type="checkbox" 
-                        id="email_verification_required" 
-                        name="email_verification_required"
-                        class="w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary"
-                    >
-                </div>
-                <div class="ml-3">
-                    <label for="email_verification_required" class="text-sm font-medium text-gray-700">
-                        Require email verification
-                    </label>
-                    <p class="text-xs text-gray-500">Participants must verify their email before participating</p>
-                </div>
-            </div>
-
-            <!-- Submit Button -->
-            <div class="pt-4">
-                <button 
-                    type="submit" 
-                    id="submitBtn"
-                    class="w-full bg-primary text-white py-3 px-6 rounded-lg font-semibold hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors"
-                >
-                    Create Sprint
-                </button>
-            </div>
-
-            <!-- Error Display -->
-            <div id="errorMessage" class="hidden bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg"></div>
-        </form>
+        <!-- Submit Button (outside white box) -->
+        <div class="mt-4">
+            <button 
+                type="submit" 
+                id="submitBtn"
+                form="sprintForm"
+                class="w-full bg-primary text-white py-3 px-6 rounded-lg font-semibold hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors"
+            >
+                Create Sprint
+            </button>
+        </div>
     </div>
 </div>
 {% endblock %}

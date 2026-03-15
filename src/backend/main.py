@@ -35,7 +35,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.mount("/static", StaticFiles(directory="public"), name="static")
+app.mount("/static", StaticFiles(directory="../../public"), name="static")
 
 db = firestore.Client(project=os.getenv("GCP_PROJECT_ID"))
 auth_service = AuthService()

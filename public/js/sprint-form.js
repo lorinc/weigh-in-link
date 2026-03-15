@@ -1,6 +1,7 @@
 document.addEventListener('DOMContentLoaded', function() {
     const form = document.getElementById('sprintForm');
-    const titleInput = document.getElementById('title');
+    const topTitleInput = document.getElementById('titleInput');
+    const formTitleInput = document.getElementById('title');
     const welcomeInput = document.getElementById('welcome_message');
     const startsAtInput = document.getElementById('starts_at');
     const endsAtInput = document.getElementById('ends_at');
@@ -11,13 +12,46 @@ document.addEventListener('DOMContentLoaded', function() {
     const titleCounter = document.getElementById('titleCounter');
     const welcomeCounter = document.getElementById('welcomeCounter');
 
-    titleInput.addEventListener('input', function() {
-        titleCounter.textContent = `${this.value.length}/100`;
+    // Auto-focus the title input on page load
+    topTitleInput.focus();
+
+    // Sync top title input with form title input and update styling
+    topTitleInput.addEventListener('input', function() {
+        // Sync with hidden form field
+        if (formTitleInput) {
+            formTitleInput.value = this.value;
+        }
+        
+        // Update character counter
+        if (titleCounter) {
+            titleCounter.textContent = `${this.value.length}/100`;
+        }
+        
+        // Update styling based on content
+        if (this.value.trim()) {
+            this.classList.remove('text-gray-400', 'italic');
+            this.classList.add('text-gray-900');
+        } else {
+            this.classList.remove('text-gray-900');
+            this.classList.add('text-gray-400', 'italic');
+        }
     });
 
+    // Auto-expand welcome message textarea
+    function autoExpandTextarea(textarea) {
+        textarea.style.height = 'auto';
+        textarea.style.height = textarea.scrollHeight + 'px';
+    }
+
     welcomeInput.addEventListener('input', function() {
-        welcomeCounter.textContent = `${this.value.length}/500`;
+        if (welcomeCounter) {
+            welcomeCounter.textContent = `${this.value.length}/500`;
+        }
+        autoExpandTextarea(this);
     });
+
+    // Initial expansion on page load
+    autoExpandTextarea(welcomeInput);
 
     function calculateDates() {
         const now = new Date();
@@ -31,16 +65,13 @@ document.addEventListener('DOMContentLoaded', function() {
         
         const formatOptions = { 
             month: 'short', 
-            day: 'numeric', 
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
+            day: 'numeric'
         };
         
         const startStr = startDate.toLocaleString('en-US', formatOptions);
         const endStr = endDate.toLocaleString('en-US', formatOptions);
         
-        datePreview.textContent = `Starts: ${startStr} → Ends: ${endStr}`;
+        datePreview.textContent = `(${startStr} → ${endStr})`;
     }
 
     const durationRadios = document.querySelectorAll('input[name="duration"]');
@@ -57,12 +88,16 @@ document.addEventListener('DOMContentLoaded', function() {
         submitBtn.disabled = true;
         submitBtn.textContent = 'Creating Sprint...';
 
+        // Get selected vote count from radio buttons
+        const selectedVote = document.querySelector('input[name="support_budget"]:checked');
+        const voteCount = selectedVote ? parseInt(selectedVote.value) : 5;
+
         const formData = {
             title: titleInput.value.trim(),
             welcome_message: welcomeInput.value.trim(),
             starts_at: new Date(startsAtInput.value).toISOString(),
             ends_at: new Date(endsAtInput.value).toISOString(),
-            support_budget: parseInt(document.getElementById('support_budget').value),
+            support_budget: voteCount,
             email_verification_required: document.getElementById('email_verification_required').checked
         };
 
